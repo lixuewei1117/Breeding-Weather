@@ -185,10 +185,10 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .wx-label{background:transparent;border:none;}
 .wx-tag{display:inline-block;background:rgba(255,255,255,.92);border:1px solid var(--line);border-left:3px solid var(--wc);border-radius:7px;padding:1px 5px;font-size:10.5px;font-weight:600;color:var(--text);box-shadow:0 2px 6px rgba(31,64,120,.12);white-space:nowrap;}
 .wx-tag i{font-style:normal;font-size:9px;color:var(--sub);margin-left:1px;}
-.heat-legend{position:absolute;left:12px;bottom:132px;background:rgba(255,255,255,.95);border-radius:12px;padding:9px 11px;box-shadow:var(--shadow);z-index:10;min-width:124px;}
-.heat-legend .lg-title{font-size:11px;color:var(--sub);margin-bottom:6px;}
-.heat-legend .lg-bar{height:8px;border-radius:5px;}
-.heat-legend .lg-ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--sub);margin-top:3px;}
+.heat-legend{position:absolute;left:12px;bottom:132px;background:transparent;padding:2px;z-index:10;min-width:124px;}
+.heat-legend .lg-title{font-size:11px;color:var(--text);margin-bottom:6px;text-shadow:0 1px 2px rgba(255,255,255,.85);}
+.heat-legend .lg-bar{height:8px;border-radius:5px;box-shadow:0 1px 3px rgba(31,64,120,.18);}
+.heat-legend .lg-ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--text);margin-top:3px;text-shadow:0 1px 2px rgba(255,255,255,.85);}
 .heat-legend .lg-wind{font-size:11px;color:var(--text);display:flex;align-items:center;gap:6px;}
 .heat-legend .lg-arrow{width:16px;height:2px;background:var(--green);position:relative;flex-shrink:0;}
 .heat-legend .lg-arrow:after{content:'';position:absolute;right:-1px;top:-2.5px;border-left:5px solid var(--green);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;}
@@ -432,7 +432,8 @@ const REGION_GEO={
 const LABEL_PTS=[[32.48,120.62],[32.42,120.92],[32.30,120.78],[32.22,121.00],[32.10,120.86],[32.04,121.12],[31.92,121.20],[32.36,121.04]];
 /* 各要素演示数值（按点位 + 帧索引生成，固定种子不跳动） */
 function layerValue(key,pi,fi){
-  const v=gridRand(pi*7+fi, pi*3-fi);
+  const pt=LABEL_PTS[pi]||[32.1,120.9];
+  const v=fieldValue(key,pt[1],pt[0],fi);
   switch(key){
     case "rain": return Math.round(v*60);
     case "temp": return Math.round(15+v*17);
@@ -825,6 +826,45 @@ function offlineFallback(el, useSvg, msg){
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
 /* 要素色斑图层：heatmap.js 生成连续色斑 Canvas，作为纹理贴到 Leaflet 矩形（与 Cesium ImageMaterial 同原理的二维版） */
 const HEAT_EXTENT={ latMin:31.80, lngMin:120.45, dLat:0.62, dLng:1.00, G:13 };
+/* 要素空间场：按经纬度生成带大尺度梯度 + 高斯中心 + 平滑扰动的 0~1 伪值，各要素空间格局不同 */
+function gauss2d(x,y,cx,cy,r){ const dx=x-cx, dy=y-cy; return Math.exp(-(dx*dx+dy*dy)/(2*r*r)); }
+function smoothNoise(x,y,fi){
+  const N=4, gx=x*N, gy=y*N, x0=Math.floor(gx), y0=Math.floor(gy), fx=gx-x0, fy=gy-y0;
+  const r=(a,b)=>gridRand((a+1)*7+fi,(b+1)*5-fi);
+  const v00=r(x0,y0), v10=r(x0+1,y0), v01=r(x0,y0+1), v11=r(x0+1,y0+1);
+  const a=v00+(v10-v00)*fx, b=v01+(v11-v01)*fx;
+  return a+(b-a)*fy;
+}
+const clamp01=v=>Math.min(1,Math.max(0,v));
+function fieldValue(key,lng,lat,fi){
+  const x=(lng-HEAT_EXTENT.lngMin)/HEAT_EXTENT.dLng;
+  const y=(lat-HEAT_EXTENT.latMin)/HEAT_EXTENT.dLat;
+  const n=smoothNoise(x,y,fi||0);
+  let v;
+  switch(key){
+    case "temp": { // 内陆/西北偏热，东南沿海偏凉，叠加一个内陆热中心
+      const hot=gauss2d(x,y,0.38,0.72,0.28);
+      v=0.34+0.28*(0.5*(1-x)+0.5*y)+0.30*hot+0.16*n; break;
+    }
+    case "hum": { // 与气温反相：东南沿海偏湿，西北内陆偏干
+      const wet=gauss2d(x,y,0.78,0.30,0.30);
+      v=0.30+0.28*(0.5*x+0.5*(1-y))+0.30*wet+0.16*n; break;
+    }
+    case "rain": { // 两个局地雨团，团块集中、周围趋零
+      const r1=gauss2d(x,y,0.30,0.62,0.22), r2=gauss2d(x,y,0.72,0.35,0.26);
+      v=0.04+0.78*Math.max(r1,r2)+0.14*n; break;
+    }
+    case "pres": { // 大范围平缓梯度 + 弱扰动
+      v=0.5+0.22*(x-0.5)+0.10*n; break;
+    }
+    case "cloud": { // 云量跟随雨团分布，晴空区偏低
+      const c1=gauss2d(x,y,0.30,0.62,0.24), c2=gauss2d(x,y,0.72,0.35,0.26);
+      v=0.22+0.56*Math.max(c1,c2)+0.18*n; break;
+    }
+    default: v=n;
+  }
+  return clamp01(v);
+}
 let heatOverlay=null, heatHost=null;
 function stopHeat(){
   if(heatOverlay){ try{ mapInst&&mapInst.removeLayer(heatOverlay); }catch(e){} heatOverlay=null; }
@@ -850,7 +890,7 @@ function addHeatOverlay(map,key){
     for(let j=0;j<HEAT_EXTENT.G;j++){
       const lat=HEAT_EXTENT.latMin+HEAT_EXTENT.dLat*i/(HEAT_EXTENT.G-1);
       const lng=HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng*j/(HEAT_EXTENT.G-1);
-      const v=gridRand(i*3+frameIdx,j*5-frameIdx); // 0~1，与原填色一致
+      const v=fieldValue(key,lng,lat,frameIdx); // 0~1，按要素空间场取值
       pts.push({ x:(lng-HEAT_EXTENT.lngMin)/HEAT_EXTENT.dLng*W, y:(HEAT_EXTENT.latMin+HEAT_EXTENT.dLat-lat)/HEAT_EXTENT.dLat*H, value:v });
     }
   }
