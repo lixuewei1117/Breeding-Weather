@@ -198,7 +198,7 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:200;}
 /* ===== 台风全屏地图 ===== */
 .ty-scroll{padding:12px 12px 0;}
-.ty-map-wrap{position:relative;height:58vh;border-radius:var(--radius);overflow:hidden;background:#EAF1F8;box-shadow:var(--shadow);}
+.ty-map-wrap{position:relative;height:72vh;border-radius:var(--radius);overflow:hidden;background:#EAF1F8;box-shadow:var(--shadow);}
 .ty-capsule{position:absolute;left:12px;top:12px;z-index:10;display:flex;align-items:center;gap:8px;background:linear-gradient(150deg,#2B7DE9,#1677FF);color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 8px 20px rgba(22,119,255,.35);}
 .ty-capsule .tci{width:20px;height:20px;display:flex;align-items:center;}
 .ty-capsule .tci svg{width:20px;height:20px;}
@@ -208,7 +208,6 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .ty-side .layer-btn .lic{width:19px;height:19px;}
 .ty-side .layer-btn .lic svg{width:19px;height:19px;}
 .ty-tools-l{position:absolute;left:12px;bottom:150px;display:flex;flex-direction:column;gap:10px;z-index:10;}
-.ty-tools-r{position:absolute;right:12px;bottom:150px;display:flex;flex-direction:column;gap:10px;z-index:10;}
 .ty-round{width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.95);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--sub);font-size:10px;cursor:pointer;}
 .ty-round svg{width:19px;height:19px;}
 .ty-card{position:absolute;left:12px;right:12px;bottom:118px;background:#fff;border-radius:16px;box-shadow:var(--shadow);z-index:12;overflow:hidden;}
@@ -1465,10 +1464,6 @@ function viewTyphoon(){
       <div class="ty-tools-l">
         <div class="ty-round" onclick="toast('Demo：图层切换待接入')">${IC.guide}<span>图层</span></div>
         <div class="ty-round" onclick="initTyphoonMap()">${IC.refresh}<span>刷新</span></div>
-      </div>
-      <div class="ty-tools-r">
-        <div class="ty-round" onclick="typhoonWarn()">${IC.bell}<span>预报</span></div>
-        <div class="ty-round" onclick="toast('Demo：分享待接入')">${IC.send}<span>分享</span></div>
       </div>
       <div class="ty-card" id="tyCard">${tyCardHtml(cur)}</div>
       <div class="ty-dock">
