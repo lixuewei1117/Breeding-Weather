@@ -908,45 +908,63 @@ function addRegionFarms(group){
 /* 风场粒子层（参考 windy / leaflet-velocity 的粒子流效果，内置演示格点） */
 let windAnim=null, windCanvas=null;
 function stopWind(){ if(windAnim){cancelAnimationFrame(windAnim);windAnim=null;} if(windCanvas){windCanvas.remove();windCanvas=null;} }
-function addWindParticles(map){
+/* 台风涡旋风场：围绕中心气旋式切向 + 弱辐合 + 随机扰动；返回 {ang,sp}（假数据 Demo） */
+function tyVortexWind(lat,lng,cl){
+  const dx=lng-cl[1], dy=lat-cl[0];
+  const r=Math.hypot(dx,dy)||0.001;
+  const tx=-dy/r, ty=dx/r;            // 北半球逆时针切向单位向量
+  const rx=-dx/r, ry=-dy/r;          // 径向向内（弱辐合）
+  const vt=0.9*Math.min(1,r/1.2)*Math.max(0.28,1-r/4.5);
+  const vr=vt*0.25;
+  const pa=gridRand((lat*100|0),(lng*100|0))*Math.PI*2;
+  const du=tx*vt+rx*vr+Math.cos(pa)*0.12;
+  const dv=ty*vt+ry*vr+Math.sin(pa)*0.12;
+  return {ang:Math.atan2(dv,du), sp:Math.hypot(du,dv)};
+}
+function addWindParticles(map, opt){
+  opt=opt||{};
   stopWind();
   const box=map.getContainer();
   windCanvas=document.createElement("canvas");
-  windCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:250;";
+  windCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1000;";
   box.appendChild(windCanvas);
   const ctx=windCanvas.getContext("2d");
-  const NL=6,NG=6, latMin=31.80,lngMin=120.45, dLat=0.60,dLng=1.00;
-  const P=140, parts=[]; let seed=20261129;
+  const B=opt.bounds||{latMin:31.80,lngMin:120.45,dLat:0.60,dLng:1.00};
+  const count=opt.count||140, trail=opt.trail||5;
+  const windFn=opt.windFn||((lat,lng)=>{
+    const i=Math.min(5,Math.max(0,Math.round((lat-B.latMin)/B.dLat*5)));
+    const j=Math.min(5,Math.max(0,Math.round((lng-B.lngMin)/B.dLng*5)));
+    return gridWind(i,j);
+  });
+  const parts=[]; let seed=20261129;
   const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
-  const spawn=p=>{p.lat=latMin+rnd()*dLat;p.lng=lngMin+rnd()*dLng;p.age=0;p.max=60+rnd()*80;p.trail=[];};
-  for(let k=0;k<P;k++){const p={};spawn(p);parts.push(p);}
+  /* 粒子始终在当前地图视野内生成/重生，保证流线铺满可见区域 */
+  const viewB=()=>{ const b=map.getBounds(); return {latMin:b.getSouth(),latMax:b.getNorth(),lngMin:b.getWest(),lngMax:b.getEast()}; };
+  const spawn=p=>{ const vb=viewB(); p.lat=vb.latMin+rnd()*(vb.latMax-vb.latMin); p.lng=vb.lngMin+rnd()*(vb.lngMax-vb.lngMin); p.age=0;p.max=60+rnd()*80;p.trail=[]; };
+  for(let k=0;k<count;k++){const p={};spawn(p);parts.push(p);}
   const resize=()=>{const r=box.getBoundingClientRect(); if(r.width<2||r.height<2) return; windCanvas.width=r.width;windCanvas.height=r.height;};
   resize(); map.on("resize move zoomend",resize);
-  const windAt=(lat,lng)=>{
-    const i=Math.min(NL-1,Math.max(0,Math.round((lat-latMin)/dLat*(NL-1))));
-    const j=Math.min(NG-1,Math.max(0,Math.round((lng-lngMin)/dLng*(NG-1))));
-    return gridWind(i,j);
-  };
   const step=()=>{
     if(!windCanvas) return;
     ctx.clearRect(0,0,windCanvas.width,windCanvas.height);
-    ctx.lineWidth=1.4; ctx.lineCap="round";
+    ctx.lineWidth=1.3; ctx.lineCap="round";
     parts.forEach(p=>{
-      const w=windAt(p.lat,p.lng), prev=[p.lat,p.lng];
-      p.lat+=Math.sin(w.ang)*w.sp*0.012;
-      p.lng+=Math.cos(w.ang)*w.sp*0.012;
+      const w=windFn(p.lat,p.lng), prev=[p.lat,p.lng];
+      p.lat+=Math.sin(w.ang)*w.sp*0.026;
+      p.lng+=Math.cos(w.ang)*w.sp*0.026;
       p.age++;
-      p.trail.push(prev); if(p.trail.length>5) p.trail.shift();
-      if(p.age>p.max||p.lat<latMin-0.05||p.lat>latMin+dLat+0.05||p.lng<lngMin-0.05||p.lng>lngMin+dLng+0.05){ spawn(p); return; }
+      p.trail.push(prev); if(p.trail.length>trail) p.trail.shift();
+      const vb=viewB();
+      if(p.age>p.max||p.lat<vb.latMin-0.05||p.lat>vb.latMax+0.05||p.lng<vb.lngMin-0.05||p.lng>vb.lngMax+0.05){ spawn(p); return; }
       const b=map.latLngToContainerPoint([p.lat,p.lng]);
       p.trail.forEach((t,k)=>{
         const a=map.latLngToContainerPoint(t);
-        ctx.strokeStyle=`rgba(255,255,255,${0.28+0.14*k})`;
+        ctx.strokeStyle=`rgba(255,255,255,${0.30+0.16*k})`;
         ctx.beginPath();ctx.moveTo(a.x,a.y);
         const nx=k<p.trail.length-1?map.latLngToContainerPoint(p.trail[k+1]):b;
         ctx.lineTo(nx.x,nx.y);ctx.stroke();
       });
-      ctx.strokeStyle="rgba(255,255,255,.85)";
+      ctx.strokeStyle="rgba(255,255,255,.95)";
       ctx.beginPath();ctx.moveTo(map.latLngToContainerPoint(prev).x,map.latLngToContainerPoint(prev).y);ctx.lineTo(b.x,b.y);ctx.stroke();
     });
     windAnim=requestAnimationFrame(step);
@@ -1059,6 +1077,21 @@ function syncTyAxis(){
   const bub=$('tyBubble');
   if(bub){ const bp=bubblePos(tyIdx,n); bub.style.left=bp.left; bub.style.transform=bp.tr; bub.textContent=TYPHOON.track[tyIdx].time; }
 }
+/* 台风页风场流线：默认开启，跟随当前台风中心做涡旋流动；风场按钮可开关 */
+let tyWindOn=true;
+function startTyWind(){
+  if(!mapInst||!tyWindOn) return;
+  addWindParticles(mapInst,{
+    count:260, trail:10,
+    windFn:(lat,lng)=>tyVortexWind(lat,lng,TYPHOON.track[tyIdx].ll)
+  });
+}
+function toggleTyWind(){
+  tyWindOn=!tyWindOn;
+  const btn=document.getElementById('tySideWind');
+  if(btn) btn.classList.toggle('active',tyWindOn);
+  if(tyWindOn) startTyWind(); else stopWind();
+}
 function initTyphoonMap(){
   const el=$('leafletTyphoon'); if(!el) return;
   if(typeof L==='undefined'){ offlineFallback(el,false,"台风路径示意 · 联网后加载地图"); return; }
@@ -1099,6 +1132,7 @@ function initTyphoonMap(){
   renderTyFocus();
   syncTyAxis();
   updateTyCard();
+  startTyWind();
 }
 function initStreetMap(id){
   const el=$('leafletStreet'); if(!el) return;
@@ -1459,7 +1493,9 @@ function viewTyphoon(){
         <span class="tname">${TYPHOON.no}${TYPHOON.name}（${cur.lvl}）</span>
       </div>
       <div class="ty-side">
-        ${sides.map(([k,t])=>`<div class="layer-btn" onclick="toast('Demo：${t}图层待接入')"><span class="lic">${SIDE_IC[k]}</span>${t}</div>`).join("")}
+        ${sides.map(([k,t])=>k==="wind"
+          ?`<div class="layer-btn active" id="tySideWind" onclick="toggleTyWind()"><span class="lic">${SIDE_IC[k]}</span>${t}</div>`
+          :`<div class="layer-btn" onclick="toast('Demo：${t}图层待接入')"><span class="lic">${SIDE_IC[k]}</span>${t}</div>`).join("")}
       </div>
       <div class="ty-tools-l">
         <div class="ty-round" onclick="toast('Demo：图层切换待接入')">${IC.guide}<span>图层</span></div>
