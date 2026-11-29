@@ -175,9 +175,9 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .ta-bubble{position:absolute;top:0;transform:translateX(-50%);background:var(--blue);color:#fff;font-size:11px;font-weight:600;border-radius:8px;padding:3px 9px;white-space:nowrap;pointer-events:none;z-index:2;}
 .ta-bubble:after{content:'';position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid var(--blue);}
 .ta-line{position:relative;height:16px;}
-.ta-line:before{content:'';position:absolute;left:0;right:0;top:7px;height:1.5px;background:#D8E2EE;border-radius:2px;}
+.ta-line:before{content:'';position:absolute;left:0;right:0;top:8px;height:1.5px;background:#D8E2EE;border-radius:2px;}
 .ta-tick{position:absolute;top:0;width:20px;height:16px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-.ta-tick:before{content:'';width:1px;height:8px;background:#C3D0E0;}
+.ta-tick:before{content:'';width:1px;height:10px;background:#C3D0E0;}
 .ta-tick.active:before{background:transparent;}
 .ta-dot{width:10px;height:10px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 1px 5px rgba(22,119,255,.45);}
 .ta-datelayer{position:relative;height:15px;}
@@ -194,7 +194,7 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .heat-legend .lg-arrow:after{content:'';position:absolute;right:-1px;top:-2.5px;border-left:5px solid var(--green);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;}
 /* ===== 图层按钮图标 / 气象画布 ===== */
 .layer-btn .lic{width:16px;height:16px;flex-shrink:0;display:flex;align-items:center;}
-.layer-btn .lic svg{width:16px;height:16px;display:block;}
+.layer-btn .lic svg{width:16px;height:16px;display:block;position:static;}
 .wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:200;}
 /* ===== 台风全屏地图 ===== */
 .ty-scroll{padding:12px 12px 0;}
@@ -839,8 +839,12 @@ function lerpColor(scale,v){
 }
 function rgba(c,a){ return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 /* 填色画布层：格点径向渐变叠加成连续斑块（参考专业气象图的连续渐变底色） */
-let heatCanvas=null, heatRedraw=null;
-function stopHeat(){ if(heatRedraw){ mapInst&&mapInst.off('resize move zoomend',heatRedraw); heatRedraw=null; } if(heatCanvas){heatCanvas.remove();heatCanvas=null;} }
+let heatCanvas=null, heatRedraw=null, heatRO=null;
+function stopHeat(){
+  if(heatRedraw){ mapInst&&mapInst.off('resize move zoomend',heatRedraw); heatRedraw=null; }
+  if(heatRO){ heatRO.disconnect(); heatRO=null; }
+  if(heatCanvas){heatCanvas.remove();heatCanvas=null;}
+}
 function addHeatCanvas(map,key){
   stopHeat();
   const box=map.getContainer();
@@ -852,7 +856,9 @@ function addHeatCanvas(map,key){
   const latMin=31.80, lngMin=120.45, dLat=0.62, dLng=1.00, G=13;
   const draw=()=>{
     if(!heatCanvas) return;
-    const r=box.getBoundingClientRect(); heatCanvas.width=r.width; heatCanvas.height=r.height;
+    const r=box.getBoundingClientRect();
+    if(r.width<2||r.height<2) return;
+    heatCanvas.width=r.width; heatCanvas.height=r.height;
     ctx.clearRect(0,0,r.width,r.height);
     if(key==="wind"){
       const g=ctx.createLinearGradient(0,0,r.width,r.height);
@@ -876,8 +882,10 @@ function addHeatCanvas(map,key){
     }
   };
   draw();
+  requestAnimationFrame(draw);
   heatRedraw=draw;
   map.on('resize move zoomend',draw);
+  if('ResizeObserver' in window){ heatRO=new ResizeObserver(()=>draw()); heatRO.observe(box); }
 }
 /* 要素数值标注层：稀疏格点挂单位小标签 */
 function addLabels(group,key){
@@ -913,7 +921,7 @@ function addWindParticles(map){
   const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
   const spawn=p=>{p.lat=latMin+rnd()*dLat;p.lng=lngMin+rnd()*dLng;p.age=0;p.max=60+rnd()*80;p.trail=[];};
   for(let k=0;k<P;k++){const p={};spawn(p);parts.push(p);}
-  const resize=()=>{const r=box.getBoundingClientRect();windCanvas.width=r.width;windCanvas.height=r.height;};
+  const resize=()=>{const r=box.getBoundingClientRect(); if(r.width<2||r.height<2) return; windCanvas.width=r.width;windCanvas.height=r.height;};
   resize(); map.on("resize move zoomend",resize);
   const windAt=(lat,lng)=>{
     const i=Math.min(NL-1,Math.max(0,Math.round((lat-latMin)/dLat*(NL-1))));
@@ -1136,7 +1144,7 @@ function viewMonitor(){
     <div id="leafletMonitor" class="leaflet-box"></div>
     <div class="map-fab-left" onclick="location.hash='#/monitor/list'"><span class="fab-txt">养殖户列表</span></div>
     <div class="layer-stack">
-      ${LAYERS.map(l=>`<div class="layer-btn ${activeLayer===l.key?"active":""}" onclick="setLayer('${l.key}')"><span class="lic">${LAYER_IC[l.key]}</span>${l.label}</div>`).join("")}
+      ${LAYERS.map(l=>`<div class="layer-btn ${activeLayer===l.key?"active":""}" data-key="${l.key}" onclick="setLayer('${l.key}')"><span class="lic">${LAYER_IC[l.key]}</span>${l.label}</div>`).join("")}
     </div>
     <div class="loc-btn" onclick="toast('Demo：定位待接入')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.1-7-11a7 7 0 1114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></div>
     <div class="heat-legend">
@@ -1149,7 +1157,6 @@ function viewMonitor(){
     </div>
     <div class="map-dock">
       <div class="dock-top">
-        <span class="dock-ico" style="background:${layer.color}"></span>
         <div class="dock-main">
           <div class="dock-title">${layer.label}分布</div>
           <div class="dock-desc">${layer.desc} · ${pubTime()}</div>
@@ -1175,7 +1182,26 @@ function viewMonitor(){
     </div>
   </div>`;
 }
-function setLayer(k){ stopPlay(); activeLayer=k; render(); }
+/* 局部刷新图层相关的按钮态 / 图例 / 卡片文案，不重建地图实例 */
+function updateMonitorChrome(){
+  const layer=LAYERS.find(l=>l.key===activeLayer)||LAYERS[0];
+  document.querySelectorAll('.layer-stack .layer-btn').forEach(b=>b.classList.toggle('active',b.dataset.key===activeLayer));
+  const lg=document.querySelector('.heat-legend');
+  if(lg){
+    const grad=layer.scale?`linear-gradient(90deg,${layer.scale.join(',')})`:"none";
+    lg.innerHTML = layer.scale?`
+      <div class="lg-title">${layer.label} · ${layer.unit}</div>
+      <div class="lg-bar" style="background:${grad}"></div>
+      <div class="lg-ticks"><span>${layer.low}</span><span>${layer.high}</span></div>`
+    :`<div class="lg-title">${layer.label} · ${layer.unit}</div>
+      <div class="lg-wind"><span class="lg-arrow"></span>风速 ${layer.low}~${layer.high} ${layer.unit}</div>`;
+  }
+  const dt=document.querySelector('.dock-title'); if(dt) dt.textContent=layer.label+"分布";
+  const dd=document.querySelector('.dock-desc'); if(dd) dd.textContent=layer.desc+" · "+pubTime();
+  const dm=document.querySelector('.dock-metric');
+  if(dm) dm.innerHTML=`${layer.low}<span class="dm-sep">~</span>${layer.high}<span class="dm-unit"> ${layer.unit}</span>`;
+}
+function setLayer(k){ stopPlay(); activeLayer=k; updateMonitorChrome(); renderMonitorLayers(); }
 function setFrameIdx(i){ frameIdx=((i%FRAME_COUNT)+FRAME_COUNT)%FRAME_COUNT; renderMonitorLayers(); syncAxis(); }
 function stepFrame(d){ setFrameIdx(frameIdx+d); }
 function togglePlay(){
