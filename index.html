@@ -125,6 +125,7 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .map-wrap svg{display:block;width:100%;height:auto;}
 .map-legend{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.95);border-radius:12px;padding:10px 12px;font-size:11px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow);}
 .map-legend .lg{display:flex;align-items:center;gap:6px;}
+.map-legend .lg-line{width:14px;height:3px;border-radius:2px;display:inline-block;}
 .map-tools{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:10px;}
 .map-tools .tool{width:38px;height:38px;border-radius:10px;background:#fff;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:var(--sub);cursor:pointer;}
 .map-fab{position:absolute;right:12px;bottom:12px;background:var(--blue);color:#fff;border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 8px 20px rgba(22,119,255,.35);cursor:pointer;}
@@ -141,6 +142,11 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .offline-map{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#8A94A6;font-size:12px;background:#EAF1F8;text-align:center;padding:0 24px;}
 .offline-map svg{position:absolute;inset:0;width:100%;height:100%;}
 .offline-map .om-tip{position:relative;z-index:2;background:rgba(255,255,255,.92);border-radius:12px;padding:8px 14px;box-shadow:var(--shadow);}
+/* 台风中心脉冲 */
+.ty-pulse{position:relative;}
+.ty-pulse .ty-core{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#1677FF;border:2px solid #fff;}
+.ty-pulse .ty-ring{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid #1677FF;animation:tyRipple 1.8s ease-out infinite;}
+@keyframes tyRipple{0%{transform:scale(1);opacity:.8;}100%{transform:scale(3.2);opacity:0;}}
 .layer-stack{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:10;}
 .layer-btn{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12.5px;color:var(--sub);box-shadow:var(--shadow);cursor:pointer;white-space:nowrap;}
 .layer-btn.active{background:var(--blue);color:#fff;border-color:var(--blue);}
@@ -424,12 +430,22 @@ const TOPICS = {
     advice:"提前降低风险塘口水位，加固塘口；雨后及时换水调水、改底追肥。"}
 };
 
-/* 台风 Mock */
+/* 台风 Mock（路径点：[纬度, 经度, 强度等级]；风圈单位 km，Demo 占位待接实况报文） */
 const TYPHOON = {
   name:"泰利", no:"2618", pos:"距启东东南约 180 公里海面", pressure:"985 hPa", wind:"23 m/s（9级）",
   move:"西北方向 · 18 km/h",
-  history:[[30.60,122.40],[30.90,122.10],[31.20,121.80],[31.50,121.50]],
-  forecast:[[31.80,121.30],[32.05,121.10]]
+  history:[
+    [30.30,122.60,"TD"],[30.60,122.40,"TS"],[30.90,122.10,"TS"],
+    [31.20,121.80,"STS"],[31.50,121.50,"STS"],[31.62,121.40,"TY"]
+  ],
+  forecast:[[31.80,121.30,"STS"],[32.05,121.10,"TS"]],
+  radius7:180, radius10:90, radius12:0
+};
+/* 台风强度分级配色（参考国标与中央气象台色阶） */
+const TY_LEVEL = {
+  TD:{label:"热带低压",color:"#9AA5B1"}, TS:{label:"热带风暴",color:"#2F80ED"},
+  STS:{label:"强热带风暴",color:"#2EAD66"}, TY:{label:"台风",color:"#F2994A"},
+  STY:{label:"强台风",color:"#E5484D"}, SuperTY:{label:"超强台风",color:"#8E6FE8"}
 };
 
 /* 知识库 */
@@ -682,7 +698,7 @@ function renderChat(){
 /* ================= 视图：实时监控（地图主页） ================= */
 /* ===== 在线地图（Leaflet + 高德在线瓦片）===== */
 let mapInst=null;
-function destroyMap(){ if(mapInst){ try{mapInst.remove();}catch(e){} mapInst=null; } }
+function destroyMap(){ stopWind(); if(mapInst){ try{mapInst.remove();}catch(e){} mapInst=null; } }
 /* 离线 / 库未加载时的兜底示意，避免地图区域空白 */
 function offlineFallback(el, useSvg, msg){
   if(!el) return;
@@ -691,23 +707,59 @@ function offlineFallback(el, useSvg, msg){
 }
 /* 固定伪随机（刷新不跳动） */
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
-/* 模拟格点图层：在地图范围内生成示意填色 / 风矢（Demo 占位，待真实格点数据替换） */
-function addMockGrid(map,key){
+/* 风场格点风向量（角度 / 风速，Demo 占位，待真实格点风场替换） */
+function gridWind(i,j){ const ang=gridRand(i,j)*Math.PI*2; const sp=0.25+gridRand(j,i)*0.65; return {ang,sp}; }
+/* 非风场要素：平滑渐变热力网格（半透明圆叠加） */
+function addHeatGrid(map,key){
   const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
-  const cl=layer.color, latC=32.10, lngC=120.95, NL=6, NG=6;
-  for(let i=0;i<NL;i++){
-    for(let j=0;j<NG;j++){
-      const lat=latC-0.30+i*(0.60/(NL-1));
-      const lng=lngC-0.50+j*(1.00/(NG-1));
-      const v=gridRand(i,j);
-      if(key==="wind"){
-        const ang=v*Math.PI*2, len=0.035+v*0.03;
-        L.polyline([[lat,lng],[lat+Math.cos(ang)*len,lng+Math.sin(ang)*len]],{color:cl,weight:2,opacity:.7}).addTo(map);
-      } else {
-        L.circle([lat,lng],{radius:9000+v*13000,color:cl,weight:0,fillColor:cl,fillOpacity:.16+v*.18}).addTo(map);
-      }
+  const cl=layer.color, latC=32.10, lngC=120.95, N=8;
+  for(let i=0;i<N;i++){
+    for(let j=0;j<N;j++){
+      const lat=latC-0.30+i*(0.60/(N-1));
+      const lng=lngC-0.50+j*(1.00/(N-1));
+      const v=gridRand(i*3,j*5);
+      L.circle([lat,lng],{radius:7000+v*15000,color:cl,weight:0,fillColor:cl,fillOpacity:.12+v*.16}).addTo(map);
     }
   }
+}
+/* 风场粒子层（参考 windy / leaflet-velocity 的粒子流效果，内置演示格点） */
+let windAnim=null, windCanvas=null;
+function stopWind(){ if(windAnim){cancelAnimationFrame(windAnim);windAnim=null;} if(windCanvas){windCanvas.remove();windCanvas=null;} }
+function addWindParticles(map){
+  stopWind();
+  const box=map.getContainer();
+  windCanvas=document.createElement("canvas");
+  windCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:250;";
+  box.appendChild(windCanvas);
+  const ctx=windCanvas.getContext("2d");
+  const NL=6,NG=6, latMin=31.80,lngMin=120.45, dLat=0.60,dLng=1.00;
+  const P=70, parts=[]; let seed=20261129;
+  const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  const spawn=p=>{p.lat=latMin+rnd()*dLat;p.lng=lngMin+rnd()*dLng;p.age=0;p.max=60+rnd()*80;};
+  for(let k=0;k<P;k++){const p={};spawn(p);parts.push(p);}
+  const resize=()=>{const r=box.getBoundingClientRect();windCanvas.width=r.width;windCanvas.height=r.height;};
+  resize(); map.on("resize move zoomend",resize);
+  const windAt=(lat,lng)=>{
+    const i=Math.min(NL-1,Math.max(0,Math.round((lat-latMin)/dLat*(NL-1))));
+    const j=Math.min(NG-1,Math.max(0,Math.round((lng-lngMin)/dLng*(NG-1))));
+    return gridWind(i,j);
+  };
+  const step=()=>{
+    if(!windCanvas) return;
+    ctx.clearRect(0,0,windCanvas.width,windCanvas.height);
+    ctx.lineWidth=1.2; ctx.strokeStyle="rgba(46,173,102,.75)";
+    parts.forEach(p=>{
+      const w=windAt(p.lat,p.lng), prev=[p.lat,p.lng];
+      p.lat+=Math.sin(w.ang)*w.sp*0.012;
+      p.lng+=Math.cos(w.ang)*w.sp*0.012;
+      p.age++;
+      if(p.age>p.max||p.lat<latMin-0.05||p.lat>latMin+dLat+0.05||p.lng<lngMin-0.05||p.lng>lngMin+dLng+0.05) spawn(p);
+      const a=map.latLngToContainerPoint(prev), b=map.latLngToContainerPoint([p.lat,p.lng]);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    });
+    windAnim=requestAnimationFrame(step);
+  };
+  step();
 }
 function baseTile(){
   return L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',{subdomains:['1','2','3','4'],maxZoom:18});
@@ -718,7 +770,7 @@ function initMonitorMap(){
   destroyMap();
   mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.10,120.95],10);
   baseTile().addTo(mapInst);
-  addMockGrid(mapInst,activeLayer);
+  if(activeLayer==="wind") addWindParticles(mapInst); else addHeatGrid(mapInst,activeLayer);
   STREETS.forEach(s=>{
     const g=STREET_GEO[s.id]; if(!g) return;
     L.circleMarker(g,{radius:9,color:'#fff',weight:2.5,fillColor:LEVEL_COLOR[s.level],fillOpacity:1})
@@ -731,14 +783,33 @@ function initTyphoonMap(){
   destroyMap();
   mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([31.95,121.30],9);
   baseTile().addTo(mapInst);
-  const h=TYPHOON.history, f=TYPHOON.forecast, cur=h[h.length-1];
-  L.circle(cur,{radius:60000,color:'#2F80ED',weight:1,fillColor:'#2F80ED',fillOpacity:.08,dashArray:'5 4'}).addTo(mapInst);
+  const h=TYPHOON.history, f=TYPHOON.forecast, cur=h[h.length-1], curLL=[cur[0],cur[1]];
+  /* 七 / 十级风圈（半径 km → 米） */
+  L.circle(curLL,{radius:TYPHOON.radius7*1000,color:'#2F80ED',weight:1,fillColor:'#2F80ED',fillOpacity:.08,dashArray:'5 4'}).addTo(mapInst);
+  if(TYPHOON.radius10>0) L.circle(curLL,{radius:TYPHOON.radius10*1000,color:'#1677FF',weight:1,fillColor:'#1677FF',fillOpacity:.06,dashArray:'4 3'}).addTo(mapInst);
+  /* 预报概率锥：沿中线两侧随距离展开 */
+  const mid=[curLL,...f.map(p=>[p[0],p[1]])], left=[], right=[];
+  for(let k=0;k<mid.length;k++){
+    const p=mid[k], nx=mid[Math.min(k+1,mid.length-1)];
+    const dx=nx[1]-p[1], dy=nx[0]-p[0], len=Math.hypot(dx,dy)||1;
+    const px=-dy/len, py=dx/len, off=0.015+k*0.035;
+    left.push([p[0]+px*off,p[1]+py*off]); right.push([p[0]-px*off,p[1]-py*off]);
+  }
+  L.polygon([...left,...right.reverse()],{color:'#8A94A6',weight:0,fillColor:'#8A94A6',fillOpacity:.12}).addTo(mapInst);
+  /* 受影响沿海片区（示意高亮） */
   L.polygon([[32.10,121.05],[32.16,121.30],[32.10,121.42],[31.98,121.20]],{color:'#E5484D',weight:1,fillColor:'#E5484D',fillOpacity:.10,dashArray:'4 3'}).addTo(mapInst);
-  L.polyline(h,{color:'#1677FF',weight:2.5}).addTo(mapInst);
-  L.polyline([cur,...f],{color:'#8A94A6',weight:2,dashArray:'6 4'}).addTo(mapInst);
-  h.forEach(p=>L.circleMarker(p,{radius:5,color:'#fff',weight:1.5,fillColor:'#1677FF',fillOpacity:1}).addTo(mapInst));
-  f.forEach(p=>L.circleMarker(p,{radius:5,color:'#8A94A6',weight:1.5,fillColor:'#fff',fillOpacity:1}).addTo(mapInst));
-  L.circleMarker(cur,{radius:8,color:'#fff',weight:2,fillColor:'#1677FF',fillOpacity:1}).addTo(mapInst);
+  /* 历史路径：逐段按强度分级配色 */
+  for(let k=1;k<h.length;k++){
+    const a=h[k-1], b=h[k], col=TY_LEVEL[b[2]].color;
+    L.polyline([[a[0],a[1]],[b[0],b[1]]],{color:col,weight:3,opacity:.9}).addTo(mapInst);
+  }
+  /* 预报路径虚线 */
+  L.polyline(mid,{color:'#8A94A6',weight:2,dashArray:'6 4'}).addTo(mapInst);
+  h.forEach(p=>L.circleMarker([p[0],p[1]],{radius:5,color:'#fff',weight:1.5,fillColor:TY_LEVEL[p[2]].color,fillOpacity:1}).addTo(mapInst));
+  f.forEach(p=>L.circleMarker([p[0],p[1]],{radius:5,color:'#8A94A6',weight:1.5,fillColor:'#fff',fillOpacity:1}).addTo(mapInst));
+  /* 当前中心脉冲 */
+  const pulseIcon=L.divIcon({className:"ty-pulse",html:'<span class="ty-ring"></span><span class="ty-core"></span>',iconSize:[24,24],iconAnchor:[12,12]});
+  L.marker(curLL,{icon:pulseIcon}).addTo(mapInst);
 }
 function initStreetMap(id){
   const el=$('leafletStreet'); if(!el) return;
@@ -750,7 +821,9 @@ function initStreetMap(id){
   baseTile().addTo(mapInst);
   L.circle(g,{radius:3000,color:LEVEL_COLOR[s.level],weight:1.5,fillColor:LEVEL_COLOR[s.level],fillOpacity:.12}).addTo(mapInst);
   L.circleMarker(g,{radius:9,color:'#fff',weight:2,fillColor:LEVEL_COLOR[s.level],fillOpacity:1}).addTo(mapInst).bindPopup(`<b>${s.name}</b>`);
-  for(let i=0;i<8;i++){ const r=()=>Math.random()*0.02-0.01; L.circleMarker([g[0]+r(),g[1]+r()],{radius:4,color:'#fff',weight:1.5,fillColor:'#1677FF',fillOpacity:.9}).addTo(mapInst); }
+  let sd=s.id.charCodeAt(1)*7+3;
+  const sr=()=>{sd=(sd*9301+49297)%233280;return sd/233280-0.5;};
+  for(let i=0;i<8;i++){ L.circleMarker([g[0]+sr()*0.02,g[1]+sr()*0.02],{radius:4,color:'#fff',weight:1.5,fillColor:'#1677FF',fillOpacity:.9}).addTo(mapInst); }
 }
 function monitorSvg(){
   const layer=LAYERS.find(l=>l.key===activeLayer);
@@ -1028,8 +1101,11 @@ function viewTyphoon(){
     <div class="map-wrap">
       <div id="leafletTyphoon" class="leaflet-box"></div>
       <div class="map-legend">
-        <div class="lg"><span style="width:14px;height:3px;background:#1677FF;display:inline-block;"></span>历史路径</div>
+        <div class="lg"><span class="lg-line" style="background:${TY_LEVEL.TS.color}"></span>热带风暴</div>
+        <div class="lg"><span class="lg-line" style="background:${TY_LEVEL.STS.color}"></span>强热带风暴</div>
+        <div class="lg"><span class="lg-line" style="background:${TY_LEVEL.TY.color}"></span>台风</div>
         <div class="lg"><span style="width:14px;height:0;border-top:2px dashed #8A94A6;display:inline-block;"></span>预报路径</div>
+        <div class="lg"><span style="width:12px;height:10px;background:rgba(138,148,166,.35);border-radius:2px;display:inline-block;"></span>预报概率锥</div>
         <div class="lg"><span style="width:12px;height:12px;border:1px dashed #2F80ED;border-radius:50%;display:inline-block;"></span>七级风圈</div>
       </div>
     </div>
