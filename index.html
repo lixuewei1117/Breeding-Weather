@@ -184,6 +184,35 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .heat-legend .lg-wind{font-size:11px;color:var(--text);display:flex;align-items:center;gap:6px;}
 .heat-legend .lg-arrow{width:16px;height:2px;background:var(--green);position:relative;flex-shrink:0;}
 .heat-legend .lg-arrow:after{content:'';position:absolute;right:-1px;top:-2.5px;border-left:5px solid var(--green);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;}
+/* ===== 图层按钮图标 / 气象画布 ===== */
+.layer-btn .lic{width:16px;height:16px;flex-shrink:0;display:flex;align-items:center;}
+.layer-btn .lic svg{width:16px;height:16px;display:block;}
+.wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:200;}
+/* ===== 台风全屏地图 ===== */
+.ty-scroll{padding:12px 12px 0;}
+.ty-map-wrap{position:relative;height:58vh;border-radius:var(--radius);overflow:hidden;background:#EAF1F8;box-shadow:var(--shadow);}
+.ty-capsule{position:absolute;left:12px;top:12px;z-index:10;display:flex;align-items:center;gap:8px;background:linear-gradient(150deg,#2B7DE9,#1677FF);color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 8px 20px rgba(22,119,255,.35);}
+.ty-capsule .tci{width:20px;height:20px;display:flex;align-items:center;}
+.ty-capsule .tci svg{width:20px;height:20px;}
+.ty-capsule .tname{font-size:14px;font-weight:700;white-space:nowrap;}
+.ty-side{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:10;}
+.ty-side .layer-btn{flex-direction:column;gap:3px;padding:9px 10px;font-size:10.5px;border-radius:13px;min-width:52px;justify-content:center;}
+.ty-side .layer-btn .lic{width:19px;height:19px;}
+.ty-side .layer-btn .lic svg{width:19px;height:19px;}
+.ty-tools-l{position:absolute;left:12px;bottom:150px;display:flex;flex-direction:column;gap:10px;z-index:10;}
+.ty-tools-r{position:absolute;right:12px;bottom:150px;display:flex;flex-direction:column;gap:10px;z-index:10;}
+.ty-round{width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.95);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--sub);font-size:10px;cursor:pointer;}
+.ty-round svg{width:19px;height:19px;}
+.ty-card{position:absolute;left:12px;right:12px;bottom:118px;background:#fff;border-radius:16px;box-shadow:var(--shadow);z-index:12;overflow:hidden;}
+.ty-card-head{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(150deg,#2B7DE9,#1677FF);color:#fff;padding:11px 14px;font-size:13.5px;font-weight:700;}
+.ty-card-head .tc-close{width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;}
+.ty-card-body{padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px;}
+.ty-card-row{display:flex;gap:8px;}
+.ty-card-row .k{color:var(--blue);font-weight:600;flex-shrink:0;min-width:64px;}
+.ty-card-row .v{color:var(--text);}
+.ty-dock{position:absolute;left:12px;right:12px;bottom:12px;background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:11px 14px 9px;z-index:10;}
+.ty-axis{display:flex;align-items:center;gap:10px;}
+.warn-line-label{background:rgba(229,72,77,.92);color:#fff;border-radius:7px;padding:3px 7px;font-size:10.5px;white-space:nowrap;box-shadow:var(--shadow);}
 /* 预警统计卡 */
 .alert-summary{background:linear-gradient(135deg,#2B7DE9,#1677FF);border-radius:var(--radius);padding:18px 16px;color:#fff;box-shadow:var(--shadow);margin-bottom:14px;position:relative;overflow:hidden;}
 .alert-summary .as-deco{position:absolute;right:-30px;top:-40px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.1);}
@@ -379,6 +408,7 @@ let activeLayer="rain";
 const FRAME_COUNT=24;
 let frameIdx=0, playing=false, playTimer=null;
 function frameLabel(i){ const d=new Date(Date.now()+i*3600*1000); return String(d.getHours()).padStart(2,'0')+":00"; }
+function pubTime(){ const d=new Date(); return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:00 发布`; }
 /* 七个行政区近似经纬度中心（Demo 占位，后续接入真实边界坐标） */
 const REGION_GEO={
   "海安":[32.55,120.46], "如皋":[32.40,120.58], "通州":[32.26,120.72],
@@ -479,16 +509,21 @@ const TOPICS = {
     advice:"提前降低风险塘口水位，加固塘口；雨后及时换水调水、改底追肥。"}
 };
 
-/* 台风 Mock（路径点：[纬度, 经度, 强度等级]；风圈单位 km，Demo 占位待接实况报文） */
+/* 台风 Mock（track 轨迹点：经纬度/强度等级/时间/风速/等级中文/中心气压；fc 为预报段；风圈单位 km，Demo 占位待接实况报文） */
 const TYPHOON = {
-  name:"泰利", no:"2618", pos:"距启东东南约 180 公里海面", pressure:"985 hPa", wind:"23 m/s（9级）",
+  name:"泰利", no:"2618", pressure:"985 hPa", wind:"23 m/s（9级）",
   move:"西北方向 · 18 km/h",
-  history:[
-    [30.30,122.60,"TD"],[30.60,122.40,"TS"],[30.90,122.10,"TS"],
-    [31.20,121.80,"STS"],[31.50,121.50,"STS"],[31.62,121.40,"TY"]
-  ],
-  forecast:[[31.80,121.30,"STS"],[32.05,121.10,"TS"]],
-  radius7:180, radius10:90, radius12:0
+  radius7:180, radius10:90,
+  track:[
+    {ll:[30.30,122.60], lv:"TD",  time:"07-11 20时", ws:"14 m/s", lvl:"热带低压",   pres:"1000 百帕"},
+    {ll:[30.60,122.40], lv:"TS",  time:"07-12 02时", ws:"18 m/s", lvl:"热带风暴",   pres:"996 百帕"},
+    {ll:[30.90,122.10], lv:"TS",  time:"07-12 08时", ws:"20 m/s", lvl:"热带风暴",   pres:"994 百帕"},
+    {ll:[31.20,121.80], lv:"STS", time:"07-12 14时", ws:"26 m/s", lvl:"强热带风暴", pres:"988 百帕"},
+    {ll:[31.50,121.50], lv:"STS", time:"07-12 20时", ws:"28 m/s", lvl:"强热带风暴", pres:"986 百帕"},
+    {ll:[31.62,121.40], lv:"TY",  time:"07-13 02时", ws:"33 m/s", lvl:"台风",       pres:"982 百帕"},
+    {ll:[31.80,121.30], lv:"STS", time:"07-13 08时", ws:"26 m/s", lvl:"强热带风暴", pres:"986 百帕", fc:true},
+    {ll:[32.05,121.10], lv:"TS",  time:"07-13 14时", ws:"20 m/s", lvl:"热带风暴",   pres:"992 百帕", fc:true}
+  ]
 };
 /* 台风强度分级配色（参考国标与中央气象台色阶） */
 const TY_LEVEL = {
@@ -611,7 +646,25 @@ const IC = {
   trash:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6 7l1 13h10l1-13"/></svg>',
   mic:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',
   send:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
-  list:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.3" fill="currentColor"/><circle cx="3.5" cy="12" r="1.3" fill="currentColor"/><circle cx="3.5" cy="18" r="1.3" fill="currentColor"/></svg>'
+  list:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.3" fill="currentColor"/><circle cx="3.5" cy="12" r="1.3" fill="currentColor"/><circle cx="3.5" cy="18" r="1.3" fill="currentColor"/></svg>',
+  refresh:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.6-6.3"/><path d="M21 3v6h-6"/></svg>'
+};
+/* 监控页六要素图层图标 */
+const LAYER_IC = {
+  rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 15a5 5 0 111-9.9A6 6 0 0119 8a4 4 0 01-1 7.9"/><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2"/></svg>',
+  temp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 14.8V5a2 2 0 10-4 0v9.8a4 4 0 104 0z"/><circle cx="12" cy="17.5" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  wind:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h9a3 3 0 10-3-3M3 12h13a3 3 0 11-3 3M3 16h7a2.5 2.5 0 11-2.5 2.5"/></svg>',
+  hum:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3s6.5 7.2 6.5 11.5a6.5 6.5 0 11-13 0C5.5 10.2 12 3 12 3z"/></svg>',
+  pres:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 12l4-4"/><path d="M4 12a8 8 0 1116 0"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 18a5 5 0 111-9.9A6 6 0 0119 11a4 4 0 01-1 7.9z"/></svg>'
+};
+/* 台风页右侧图层占位图标 */
+const SIDE_IC = {
+  radar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 12l6-6"/></svg>',
+  cloud:LAYER_IC.cloud,
+  wind:LAYER_IC.wind,
+  wave:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 8c2.5-2 5.5-2 8 0s5.5 2 8 0 4-1.5 4 0M2 13c2.5-2 5.5-2 8 0s5.5 2 8 0 4-1.5 4 0M2 18c2.5-2 5.5-2 8 0s5.5 2 8 0 4-1.5 4 0"/></svg>',
+  more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>'
 };
 
 /* 线性天气图标 */
@@ -747,7 +800,7 @@ function renderChat(){
 /* ================= 视图：实时监控（地图主页） ================= */
 /* ===== 在线地图（Leaflet + 高德在线瓦片）===== */
 let mapInst=null;
-function destroyMap(){ stopPlay(); stopWind(); heatGroup=labelGroup=farmGroup=null; if(mapInst){ try{mapInst.remove();}catch(e){} mapInst=null; } }
+function destroyMap(){ stopPlay(); stopWind(); stopHeat(); stopTy(); heatGroup=labelGroup=farmGroup=tyBaseGroup=tyFocusGroup=null; if(mapInst){ try{mapInst.remove();}catch(e){} mapInst=null; } }
 /* 离线 / 库未加载时的兜底示意，避免地图区域空白 */
 function offlineFallback(el, useSvg, msg){
   if(!el) return;
@@ -758,21 +811,57 @@ function offlineFallback(el, useSvg, msg){
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
 /* 风场格点风向量（角度 / 风速，Demo 占位，待真实格点风场替换） */
 function gridWind(i,j){ const ang=gridRand(i,j)*Math.PI*2; const sp=0.25+gridRand(j,i)*0.65; return {ang,sp}; }
-/* 按色阶数组取档色（v:0~1） */
-function scaleColor(scale,v){ if(!scale) return "#2EAD66"; const n=scale.length-1; return scale[Math.min(n,Math.floor(v*n))]; }
-/* 非风场要素：色阶渐变热力网格（叠加到指定图层组，随帧改变演示分布） */
-function addHeatGrid(group,key){
+/* 色阶插值：hex 转 RGB 数组 */
+function hexRgb(h){ h=String(h).replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return [(n>>16)&255,(n>>8)&255,n&255]; }
+/* 按色阶数组在相邻色之间插值，返回 [r,g,b]（v:0~1） */
+function lerpColor(scale,v){
+  if(!scale||!scale.length) return [46,173,102];
+  if(scale.length===1) return hexRgb(scale[0]);
+  const n=scale.length-1, t=Math.max(0,Math.min(1,v))*n, i=Math.min(n-1,Math.floor(t)), f=t-i;
+  const a=hexRgb(scale[i]), b=hexRgb(scale[i+1]);
+  return [Math.round(a[0]+(b[0]-a[0])*f),Math.round(a[1]+(b[1]-a[1])*f),Math.round(a[2]+(b[2]-a[2])*f)];
+}
+function rgba(c,a){ return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+/* 填色画布层：格点径向渐变叠加成连续斑块（参考专业气象图的连续渐变底色） */
+let heatCanvas=null, heatRedraw=null;
+function stopHeat(){ if(heatRedraw){ mapInst&&mapInst.off('resize move zoomend',heatRedraw); heatRedraw=null; } if(heatCanvas){heatCanvas.remove();heatCanvas=null;} }
+function addHeatCanvas(map,key){
+  stopHeat();
+  const box=map.getContainer();
+  heatCanvas=document.createElement("canvas");
+  heatCanvas.className="wx-canvas";
+  box.appendChild(heatCanvas);
+  const ctx=heatCanvas.getContext("2d");
   const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
-  const scale=layer.scale, latC=32.10, lngC=120.95, N=11;
-  for(let i=0;i<N;i++){
-    for(let j=0;j<N;j++){
-      const lat=latC-0.32+i*(0.64/(N-1));
-      const lng=lngC-0.52+j*(1.04/(N-1));
-      let v=gridRand(i*3+frameIdx,j*5-frameIdx); v=v-Math.floor(v);
-      const col=scaleColor(scale,v);
-      L.circle([lat,lng],{radius:9000+v*17000,color:col,weight:0,fillColor:col,fillOpacity:.38+v*.30}).addTo(group);
+  const latMin=31.80, lngMin=120.45, dLat=0.62, dLng=1.00, G=13;
+  const draw=()=>{
+    if(!heatCanvas) return;
+    const r=box.getBoundingClientRect(); heatCanvas.width=r.width; heatCanvas.height=r.height;
+    ctx.clearRect(0,0,r.width,r.height);
+    if(key==="wind"){
+      const g=ctx.createLinearGradient(0,0,r.width,r.height);
+      g.addColorStop(0,'rgba(94,107,184,.30)'); g.addColorStop(.5,'rgba(120,150,200,.20)'); g.addColorStop(1,'rgba(46,173,102,.24)');
+      ctx.fillStyle=g; ctx.fillRect(0,0,r.width,r.height);
+      return;
     }
-  }
+    for(let i=0;i<G;i++){
+      for(let j=0;j<G;j++){
+        const lat=latMin+dLat*i/(G-1), lng=lngMin+dLng*j/(G-1);
+        let v=gridRand(i*3+frameIdx,j*5-frameIdx); v=v-Math.floor(v);
+        const col=lerpColor(layer.scale,v);
+        const pt=map.latLngToContainerPoint([lat,lng]);
+        const rr=Math.max(18, r.width/(G-1)*0.9);
+        const gr=ctx.createRadialGradient(pt.x,pt.y,0,pt.x,pt.y,rr);
+        gr.addColorStop(0,rgba(col,.40+v*.30));
+        gr.addColorStop(1,rgba(col,0));
+        ctx.fillStyle=gr;
+        ctx.beginPath(); ctx.arc(pt.x,pt.y,rr,0,Math.PI*2); ctx.fill();
+      }
+    }
+  };
+  draw();
+  heatRedraw=draw;
+  map.on('resize move zoomend',draw);
 }
 /* 要素数值标注层：稀疏格点挂单位小标签 */
 function addLabels(group,key){
@@ -804,9 +893,9 @@ function addWindParticles(map){
   box.appendChild(windCanvas);
   const ctx=windCanvas.getContext("2d");
   const NL=6,NG=6, latMin=31.80,lngMin=120.45, dLat=0.60,dLng=1.00;
-  const P=85, parts=[]; let seed=20261129;
+  const P=140, parts=[]; let seed=20261129;
   const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
-  const spawn=p=>{p.lat=latMin+rnd()*dLat;p.lng=lngMin+rnd()*dLng;p.age=0;p.max=60+rnd()*80;};
+  const spawn=p=>{p.lat=latMin+rnd()*dLat;p.lng=lngMin+rnd()*dLng;p.age=0;p.max=60+rnd()*80;p.trail=[];};
   for(let k=0;k<P;k++){const p={};spawn(p);parts.push(p);}
   const resize=()=>{const r=box.getBoundingClientRect();windCanvas.width=r.width;windCanvas.height=r.height;};
   resize(); map.on("resize move zoomend",resize);
@@ -818,15 +907,24 @@ function addWindParticles(map){
   const step=()=>{
     if(!windCanvas) return;
     ctx.clearRect(0,0,windCanvas.width,windCanvas.height);
-    ctx.lineWidth=1.6; ctx.strokeStyle="rgba(38,155,92,.9)";
+    ctx.lineWidth=1.4; ctx.lineCap="round";
     parts.forEach(p=>{
       const w=windAt(p.lat,p.lng), prev=[p.lat,p.lng];
       p.lat+=Math.sin(w.ang)*w.sp*0.012;
       p.lng+=Math.cos(w.ang)*w.sp*0.012;
       p.age++;
-      if(p.age>p.max||p.lat<latMin-0.05||p.lat>latMin+dLat+0.05||p.lng<lngMin-0.05||p.lng>lngMin+dLng+0.05) spawn(p);
-      const a=map.latLngToContainerPoint(prev), b=map.latLngToContainerPoint([p.lat,p.lng]);
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      p.trail.push(prev); if(p.trail.length>5) p.trail.shift();
+      if(p.age>p.max||p.lat<latMin-0.05||p.lat>latMin+dLat+0.05||p.lng<lngMin-0.05||p.lng>lngMin+dLng+0.05){ spawn(p); return; }
+      const b=map.latLngToContainerPoint([p.lat,p.lng]);
+      p.trail.forEach((t,k)=>{
+        const a=map.latLngToContainerPoint(t);
+        ctx.strokeStyle=`rgba(255,255,255,${0.28+0.14*k})`;
+        ctx.beginPath();ctx.moveTo(a.x,a.y);
+        const nx=k<p.trail.length-1?map.latLngToContainerPoint(p.trail[k+1]):b;
+        ctx.lineTo(nx.x,nx.y);ctx.stroke();
+      });
+      ctx.strokeStyle="rgba(255,255,255,.85)";
+      ctx.beginPath();ctx.moveTo(map.latLngToContainerPoint(prev).x,map.latLngToContainerPoint(prev).y);ctx.lineTo(b.x,b.y);ctx.stroke();
     });
     windAnim=requestAnimationFrame(step);
   };
@@ -840,7 +938,8 @@ let heatGroup=null, labelGroup=null, farmGroup=null;
 function renderMonitorLayers(){
   if(!mapInst) return;
   heatGroup.clearLayers(); labelGroup.clearLayers();
-  if(activeLayer==="wind") addWindParticles(mapInst); else addHeatGrid(heatGroup,activeLayer);
+  addHeatCanvas(mapInst,activeLayer);
+  if(activeLayer==="wind") addWindParticles(mapInst); else stopWind();
   addLabels(labelGroup,activeLayer);
 }
 function initMonitorMap(){
@@ -860,39 +959,117 @@ function initMonitorMap(){
       .addTo(mapInst).bindPopup(`<b>${s.name}</b><br>${s.risk}`);
   });
 }
+/* 台风轨迹播放 / 选中状态 */
+let tyIdx=0, tyPlaying=false, tyTimer=null, tyCardOpen=true;
+let tyBaseGroup=null, tyFocusGroup=null;
+function tyWindGrade(lv){ return {TD:"6级以下",TS:"8级",STS:"10级",TY:"12级",STY:"14级",SuperTY:"16级"}[lv]||"8级"; }
+function trackDir(i){
+  const tr=TYPHOON.track;
+  const a=tr[Math.max(0,i-1)].ll, b=tr[Math.min(tr.length-1,i+1)].ll;
+  return Math.atan2(b[1]-a[1], b[0]-a[0])*180/Math.PI;
+}
+function sectorPts(ll,dirDeg,radiusM,half){
+  const pts=[ll], n=20;
+  for(let k=0;k<=n;k++){
+    const rad=((dirDeg-half)+(half*2)*k/n)*Math.PI/180;
+    const dLat=radiusM*Math.cos(rad)/111320;
+    const dLng=radiusM*Math.sin(rad)/(111320*Math.cos(ll[0]*Math.PI/180));
+    pts.push([ll[0]+dLat,ll[1]+dLng]);
+  }
+  return pts;
+}
+function tyCardHtml(p){
+  return `
+  <div class="ty-card-head">
+    <span>[${TYPHOON.name}] ${p.time}</span>
+    <span class="tc-close" onclick="closeTyCard()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+  </div>
+  <div class="ty-card-body">
+    <div class="ty-card-row"><span class="k">中心位置</span><span class="v">东经 ${p.ll[1].toFixed(1)}°　北纬 ${p.ll[0].toFixed(1)}°</span></div>
+    <div class="ty-card-row"><span class="k">风速风力</span><span class="v">${p.ws}，${tyWindGrade(p.lv)}（${p.lvl}）</span></div>
+    <div class="ty-card-row"><span class="k">中心气压</span><span class="v">${p.pres}</span></div>
+  </div>`;
+}
+function closeTyCard(){ tyCardOpen=false; const c=document.getElementById('tyCard'); if(c) c.style.display='none'; }
+function updateTyCard(){
+  const c=document.getElementById('tyCard'); if(!c) return;
+  if(!tyCardOpen){ c.style.display='none'; return; }
+  c.style.display=''; c.innerHTML=tyCardHtml(TYPHOON.track[tyIdx]);
+}
+function renderTyFocus(){
+  if(!mapInst||!tyFocusGroup) return;
+  tyFocusGroup.clearLayers();
+  const p=TYPHOON.track[tyIdx], ll=p.ll, dir=trackDir(tyIdx);
+  L.polygon(sectorPts(ll,dir,TYPHOON.radius7*1000,70),{color:'#2F80ED',weight:1,fillColor:'#2F80ED',fillOpacity:.12,dashArray:'5 4'}).addTo(tyFocusGroup);
+  if(TYPHOON.radius10>0) L.polygon(sectorPts(ll,dir,TYPHOON.radius10*1000,55),{color:'#1677FF',weight:1,fillColor:'#1677FF',fillOpacity:.10,dashArray:'4 3'}).addTo(tyFocusGroup);
+  const pulseIcon=L.divIcon({className:"ty-pulse",html:'<span class="ty-ring"></span><span class="ty-core"></span>',iconSize:[24,24],iconAnchor:[12,12]});
+  L.marker(ll,{icon:pulseIcon}).addTo(tyFocusGroup);
+}
+function setTyIdx(i){
+  const n=TYPHOON.track.length;
+  tyIdx=((i%n)+n)%n;
+  renderTyFocus();
+  if(mapInst) mapInst.panTo(TYPHOON.track[tyIdx].ll);
+  syncTyAxis(); updateTyCard();
+}
+function stepTy(d){ setTyIdx(tyIdx+d); }
+function stopTy(){ if(tyTimer){clearInterval(tyTimer);tyTimer=null;} tyPlaying=false; }
+function toggleTyPlay(){
+  tyPlaying=!tyPlaying;
+  if(tyPlaying){ tyTimer=setInterval(()=>setTyIdx(tyIdx+1),1200); } else stopTy();
+  updateTyPlayBtn();
+}
+function updateTyPlayBtn(){
+  const b=document.getElementById('tyPlayBtn'); if(!b) return;
+  b.innerHTML = tyPlaying
+    ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z"/></svg>'
+    : '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+}
+function syncTyAxis(){
+  const ax=document.getElementById('tyAxis'); if(!ax) return;
+  ax.querySelectorAll('.ta-item').forEach((el,i)=>el.classList.toggle('active',i===tyIdx));
+  const act=ax.querySelector('.ta-item.active'); if(act) act.scrollIntoView({inline:'center',block:'nearest'});
+}
 function initTyphoonMap(){
   const el=$('leafletTyphoon'); if(!el) return;
   if(typeof L==='undefined'){ offlineFallback(el,false,"台风路径示意 · 联网后加载地图"); return; }
   destroyMap();
-  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([31.95,121.30],9);
+  const tr=TYPHOON.track;
+  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView(tr[tyIdx].ll,8);
   baseTile().addTo(mapInst);
-  const h=TYPHOON.history, f=TYPHOON.forecast, cur=h[h.length-1], curLL=[cur[0],cur[1]];
-  /* 七 / 十级风圈（半径 km → 米） */
-  L.circle(curLL,{radius:TYPHOON.radius7*1000,color:'#2F80ED',weight:1,fillColor:'#2F80ED',fillOpacity:.08,dashArray:'5 4'}).addTo(mapInst);
-  if(TYPHOON.radius10>0) L.circle(curLL,{radius:TYPHOON.radius10*1000,color:'#1677FF',weight:1,fillColor:'#1677FF',fillOpacity:.06,dashArray:'4 3'}).addTo(mapInst);
-  /* 预报概率锥：沿中线两侧随距离展开 */
-  const mid=[curLL,...f.map(p=>[p[0],p[1]])], left=[], right=[];
+  tyBaseGroup=L.layerGroup().addTo(mapInst);
+  tyFocusGroup=L.layerGroup().addTo(mapInst);
+  /* 概率锥：当前中心沿预报段两侧展开 */
+  const cur=tr[tyIdx], fc=tr.filter(p=>p.fc);
+  const mid=[cur.ll,...fc.map(p=>p.ll)], left=[], right=[];
   for(let k=0;k<mid.length;k++){
     const p=mid[k], nx=mid[Math.min(k+1,mid.length-1)];
     const dx=nx[1]-p[1], dy=nx[0]-p[0], len=Math.hypot(dx,dy)||1;
     const px=-dy/len, py=dx/len, off=0.015+k*0.035;
     left.push([p[0]+px*off,p[1]+py*off]); right.push([p[0]-px*off,p[1]-py*off]);
   }
-  L.polygon([...left,...right.reverse()],{color:'#8A94A6',weight:0,fillColor:'#8A94A6',fillOpacity:.12}).addTo(mapInst);
-  /* 受影响沿海片区（示意高亮） */
-  L.polygon([[32.10,121.05],[32.16,121.30],[32.10,121.42],[31.98,121.20]],{color:'#E5484D',weight:1,fillColor:'#E5484D',fillOpacity:.10,dashArray:'4 3'}).addTo(mapInst);
-  /* 历史路径：逐段按强度分级配色 */
-  for(let k=1;k<h.length;k++){
-    const a=h[k-1], b=h[k], col=TY_LEVEL[b[2]].color;
-    L.polyline([[a[0],a[1]],[b[0],b[1]]],{color:col,weight:3,opacity:.9}).addTo(mapInst);
+  L.polygon([...left,...right.reverse()],{color:'#8A94A6',weight:0,fillColor:'#8A94A6',fillOpacity:.12}).addTo(tyBaseGroup);
+  /* 受影响沿海片区示意高亮 */
+  L.polygon([[32.10,121.05],[32.16,121.30],[32.10,121.42],[31.98,121.20]],{color:'#E5484D',weight:1,fillColor:'#E5484D',fillOpacity:.10,dashArray:'4 3'}).addTo(tyBaseGroup);
+  /* 24 小时警戒线（示意） */
+  L.polyline([[31.55,121.00],[32.65,121.00]],{color:'#E5484D',weight:1.2,dashArray:'6 4',opacity:.8}).addTo(tyBaseGroup);
+  L.marker([32.60,121.00],{icon:L.divIcon({className:'',html:'<span class="warn-line-label">24小时警戒线</span>',iconSize:[null,null],iconAnchor:[0,0]}),interactive:false}).addTo(tyBaseGroup);
+  /* 历史段实线（逐段分级配色） */
+  for(let k=1;k<tr.length;k++){
+    const a=tr[k-1], b=tr[k], col=TY_LEVEL[b.lv].color;
+    L.polyline([a.ll,b.ll],{color:col,weight:3,opacity:.9}).addTo(tyBaseGroup);
   }
-  /* 预报路径虚线 */
-  L.polyline(mid,{color:'#8A94A6',weight:2,dashArray:'6 4'}).addTo(mapInst);
-  h.forEach(p=>L.circleMarker([p[0],p[1]],{radius:5,color:'#fff',weight:1.5,fillColor:TY_LEVEL[p[2]].color,fillOpacity:1}).addTo(mapInst));
-  f.forEach(p=>L.circleMarker([p[0],p[1]],{radius:5,color:'#8A94A6',weight:1.5,fillColor:'#fff',fillOpacity:1}).addTo(mapInst));
-  /* 当前中心脉冲 */
-  const pulseIcon=L.divIcon({className:"ty-pulse",html:'<span class="ty-ring"></span><span class="ty-core"></span>',iconSize:[24,24],iconAnchor:[12,12]});
-  L.marker(curLL,{icon:pulseIcon}).addTo(mapInst);
+  /* 预报段虚线 */
+  if(fc.length) L.polyline(fc.map(p=>p.ll),{color:'#8A94A6',weight:2,dashArray:'6 4'}).addTo(tyBaseGroup);
+  /* 轨迹点：点击选中 */
+  tr.forEach((p,i)=>{
+    const mk=L.circleMarker(p.ll,{radius:5.5,color:'#fff',weight:1.5,fillColor:TY_LEVEL[p.lv].color,fillOpacity:1})
+      .addTo(tyBaseGroup);
+    mk.on('click',()=>setTyIdx(i));
+  });
+  renderTyFocus();
+  syncTyAxis();
+  updateTyCard();
 }
 function initStreetMap(id){
   const el=$('leafletStreet'); if(!el) return;
@@ -937,7 +1114,7 @@ function viewMonitor(){
     <div id="leafletMonitor" class="leaflet-box"></div>
     <div class="map-fab-left" onclick="location.hash='#/monitor/list'"><span class="fab-txt">养殖户列表</span></div>
     <div class="layer-stack">
-      ${LAYERS.map(l=>`<div class="layer-btn ${activeLayer===l.key?"active":""}" onclick="setLayer('${l.key}')"><span class="ldot" style="background:${l.color}"></span>${l.label}</div>`).join("")}
+      ${LAYERS.map(l=>`<div class="layer-btn ${activeLayer===l.key?"active":""}" onclick="setLayer('${l.key}')"><span class="lic">${LAYER_IC[l.key]}</span>${l.label}</div>`).join("")}
     </div>
     <div class="loc-btn" onclick="toast('Demo：定位待接入')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.1-7-11a7 7 0 1114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></div>
     <div class="heat-legend">
@@ -953,7 +1130,7 @@ function viewMonitor(){
         <span class="dock-ico" style="background:${layer.color}"></span>
         <div class="dock-main">
           <div class="dock-title">${layer.label}分布</div>
-          <div class="dock-desc">${layer.desc}</div>
+          <div class="dock-desc">${layer.desc} · ${pubTime()}</div>
         </div>
         <div class="dock-metric">${layer.low}<span class="dm-sep">~</span>${layer.high}<span class="dm-unit"> ${layer.unit}</span></div>
       </div>
@@ -1212,29 +1389,51 @@ function typhoonWarn(){
 }
 function viewTyphoon(){
   const affected=STREETS.filter(s=>["red","orange"].includes(s.level));
+  const cur=TYPHOON.track[tyIdx];
+  const sides=[["radar","雷达"],["cloud","云图"],["wind","风场"],["wave","浪场"],["more","更多"]];
   return `
   ${navbar("台风路径","#/home")}
-  <div class="section">
+  <div class="ty-scroll">
+    <div class="ty-map-wrap">
+      <div id="leafletTyphoon" class="leaflet-box"></div>
+      <div class="ty-capsule">
+        <span class="tci">${IC.typhoon}</span>
+        <span class="tname">${TYPHOON.no}${TYPHOON.name}（${cur.lvl}）</span>
+      </div>
+      <div class="ty-side">
+        ${sides.map(([k,t])=>`<div class="layer-btn" onclick="toast('Demo：${t}图层待接入')"><span class="lic">${SIDE_IC[k]}</span>${t}</div>`).join("")}
+      </div>
+      <div class="ty-tools-l">
+        <div class="ty-round" onclick="toast('Demo：图层切换待接入')">${IC.guide}<span>图层</span></div>
+        <div class="ty-round" onclick="initTyphoonMap()">${IC.refresh}<span>刷新</span></div>
+      </div>
+      <div class="ty-tools-r">
+        <div class="ty-round" onclick="typhoonWarn()">${IC.bell}<span>预报</span></div>
+        <div class="ty-round" onclick="toast('Demo：分享待接入')">${IC.send}<span>分享</span></div>
+      </div>
+      <div class="ty-card" id="tyCard">${tyCardHtml(cur)}</div>
+      <div class="ty-dock">
+        <div class="ty-axis">
+          <div class="player-btns">
+            <button class="pbtn" onclick="stepTy(-1)" aria-label="上一帧"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM20 6v12L10.5 12z"/></svg></button>
+            <button class="pbtn play" id="tyPlayBtn" onclick="toggleTyPlay()" aria-label="播放暂停">${tyPlaying?'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z"/></svg>':'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'}</button>
+            <button class="pbtn" onclick="stepTy(1)" aria-label="下一帧"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6v12l9.5-6z"/></svg></button>
+          </div>
+          <div class="time-axis" id="tyAxis">
+            ${TYPHOON.track.map((p,i)=>`<div class="ta-item ${i===tyIdx?"active":""}" onclick="setTyIdx(${i})"><span class="ta-h">${p.time.slice(6)}</span></div>`).join("")}
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
         <span class="lv cyan">台风 ${TYPHOON.no}</span><div style="font-size:17px;font-weight:700;">${TYPHOON.name}</div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;line-height:1.8;">
-        <div class="muted">中心位置：<br><span style="color:var(--text);">${TYPHOON.pos}</span></div>
-        <div class="muted">中心气压：<br><span style="color:var(--text);">${TYPHOON.pressure}</span></div>
-        <div class="muted">近中心最大风速：<br><span style="color:var(--text);">${TYPHOON.wind}</span></div>
+        <div class="muted">中心位置：<br><span style="color:var(--text);">${cur.ll[0].toFixed(1)}°N，${cur.ll[1].toFixed(1)}°E</span></div>
+        <div class="muted">中心气压：<br><span style="color:var(--text);">${cur.pres}</span></div>
+        <div class="muted">近中心最大风速：<br><span style="color:var(--text);">${cur.ws}（${cur.lvl}）</span></div>
         <div class="muted">移向移速：<br><span style="color:var(--text);">${TYPHOON.move}</span></div>
-      </div>
-    </div>
-    <div class="map-wrap">
-      <div id="leafletTyphoon" class="leaflet-box"></div>
-      <div class="map-legend">
-        <div class="lg"><span class="lg-line" style="background:${TY_LEVEL.TS.color}"></span>热带风暴</div>
-        <div class="lg"><span class="lg-line" style="background:${TY_LEVEL.STS.color}"></span>强热带风暴</div>
-        <div class="lg"><span class="lg-line" style="background:${TY_LEVEL.TY.color}"></span>台风</div>
-        <div class="lg"><span style="width:14px;height:0;border-top:2px dashed #8A94A6;display:inline-block;"></span>预报路径</div>
-        <div class="lg"><span style="width:12px;height:10px;background:rgba(138,148,166,.35);border-radius:2px;display:inline-block;"></span>预报概率锥</div>
-        <div class="lg"><span style="width:12px;height:12px;border:1px dashed #2F80ED;border-radius:50%;display:inline-block;"></span>七级风圈</div>
       </div>
     </div>
     <div class="card">
