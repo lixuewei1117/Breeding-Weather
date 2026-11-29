@@ -195,7 +195,6 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 /* ===== 图层按钮图标 / 气象画布 ===== */
 .layer-btn .lic{width:16px;height:16px;flex-shrink:0;display:flex;align-items:center;}
 .layer-btn .lic svg{width:16px;height:16px;display:block;position:static;}
-.wx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:200;}
 /* ===== 台风全屏地图 ===== */
 .ty-scroll{padding:12px 12px 0;}
 .ty-map-wrap{position:relative;height:72vh;border-radius:var(--radius);overflow:hidden;background:#EAF1F8;box-shadow:var(--shadow);}
@@ -824,67 +823,42 @@ function offlineFallback(el, useSvg, msg){
 }
 /* 固定伪随机（刷新不跳动） */
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
-/* 风场格点风向量（角度 / 风速，Demo 占位，待真实格点风场替换） */
-function gridWind(i,j){ const ang=gridRand(i,j)*Math.PI*2; const sp=0.25+gridRand(j,i)*0.65; return {ang,sp}; }
-/* 色阶插值：hex 转 RGB 数组 */
-function hexRgb(h){ h=String(h).replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return [(n>>16)&255,(n>>8)&255,n&255]; }
-/* 按色阶数组在相邻色之间插值，返回 [r,g,b]（v:0~1） */
-function lerpColor(scale,v){
-  if(!scale||!scale.length) return [46,173,102];
-  if(scale.length===1) return hexRgb(scale[0]);
-  const n=scale.length-1, t=Math.max(0,Math.min(1,v))*n, i=Math.min(n-1,Math.floor(t)), f=t-i;
-  const a=hexRgb(scale[i]), b=hexRgb(scale[i+1]);
-  return [Math.round(a[0]+(b[0]-a[0])*f),Math.round(a[1]+(b[1]-a[1])*f),Math.round(a[2]+(b[2]-a[2])*f)];
-}
-function rgba(c,a){ return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
-/* 填色画布层：格点径向渐变叠加成连续斑块（参考专业气象图的连续渐变底色） */
-let heatCanvas=null, heatRedraw=null, heatRO=null;
+/* 要素色斑图层：heatmap.js 生成连续色斑 Canvas，作为纹理贴到 Leaflet 矩形（与 Cesium ImageMaterial 同原理的二维版） */
+const HEAT_EXTENT={ latMin:31.80, lngMin:120.45, dLat:0.62, dLng:1.00, G:13 };
+let heatOverlay=null, heatHost=null;
 function stopHeat(){
-  if(heatRedraw){ mapInst&&mapInst.off('resize move zoomend',heatRedraw); heatRedraw=null; }
-  if(heatRO){ heatRO.disconnect(); heatRO=null; }
-  if(heatCanvas){heatCanvas.remove();heatCanvas=null;}
+  if(heatOverlay){ try{ mapInst&&mapInst.removeLayer(heatOverlay); }catch(e){} heatOverlay=null; }
 }
-function addHeatCanvas(map,key){
+function addHeatOverlay(map,key){
   stopHeat();
-  const box=map.getContainer();
-  heatCanvas=document.createElement("canvas");
-  heatCanvas.className="wx-canvas";
-  box.appendChild(heatCanvas);
-  const ctx=heatCanvas.getContext("2d");
+  if(typeof h337==='undefined') return;
   const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
-  const latMin=31.80, lngMin=120.45, dLat=0.62, dLng=1.00, G=13;
-  const draw=()=>{
-    if(!heatCanvas) return;
-    const r=box.getBoundingClientRect();
-    if(r.width<2||r.height<2) return;
-    heatCanvas.width=r.width; heatCanvas.height=r.height;
-    ctx.clearRect(0,0,r.width,r.height);
-    if(key==="wind"){
-      const g=ctx.createLinearGradient(0,0,r.width,r.height);
-      g.addColorStop(0,'rgba(94,107,184,.30)'); g.addColorStop(.5,'rgba(120,150,200,.20)'); g.addColorStop(1,'rgba(46,173,102,.24)');
-      ctx.fillStyle=g; ctx.fillRect(0,0,r.width,r.height);
-      return;
+  if(!layer.scale) return; // 风场只上粒子流线，不铺底色斑
+  const W=640, H=400;
+  if(!heatHost){
+    heatHost=document.createElement('div');
+    heatHost.id='heatHost';
+    heatHost.style.cssText=`position:absolute;left:-9999px;top:-9999px;width:${W}px;height:${H}px;`;
+    document.body.appendChild(heatHost);
+  }
+  heatHost.innerHTML='';
+  const n=layer.scale.length, gradient={};
+  layer.scale.forEach((c,k)=>{ gradient[+(k/(n-1)).toFixed(2)]=c; });
+  const hm=h337.create({container:heatHost,radius:36,maxOpacity:.85,minOpacity:0,blur:.8,gradient});
+  const pts=[];
+  for(let i=0;i<HEAT_EXTENT.G;i++){
+    for(let j=0;j<HEAT_EXTENT.G;j++){
+      const lat=HEAT_EXTENT.latMin+HEAT_EXTENT.dLat*i/(HEAT_EXTENT.G-1);
+      const lng=HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng*j/(HEAT_EXTENT.G-1);
+      const v=gridRand(i*3+frameIdx,j*5-frameIdx); // 0~1，与原填色一致
+      pts.push({ x:(lng-HEAT_EXTENT.lngMin)/HEAT_EXTENT.dLng*W, y:(HEAT_EXTENT.latMin+HEAT_EXTENT.dLat-lat)/HEAT_EXTENT.dLat*H, value:v });
     }
-    for(let i=0;i<G;i++){
-      for(let j=0;j<G;j++){
-        const lat=latMin+dLat*i/(G-1), lng=lngMin+dLng*j/(G-1);
-        let v=gridRand(i*3+frameIdx,j*5-frameIdx); v=v-Math.floor(v);
-        const col=lerpColor(layer.scale,v);
-        const pt=map.latLngToContainerPoint([lat,lng]);
-        const rr=Math.max(18, r.width/(G-1)*0.9);
-        const gr=ctx.createRadialGradient(pt.x,pt.y,0,pt.x,pt.y,rr);
-        gr.addColorStop(0,rgba(col,.40+v*.30));
-        gr.addColorStop(1,rgba(col,0));
-        ctx.fillStyle=gr;
-        ctx.beginPath(); ctx.arc(pt.x,pt.y,rr,0,Math.PI*2); ctx.fill();
-      }
-    }
-  };
-  draw();
-  requestAnimationFrame(draw);
-  heatRedraw=draw;
-  map.on('resize move zoomend',draw);
-  if('ResizeObserver' in window){ heatRO=new ResizeObserver(()=>draw()); heatRO.observe(box); }
+  }
+  hm.setData({max:1,min:0,data:pts});
+  const url=hm.getDataURL();
+  heatOverlay=L.imageOverlay(url,
+    [[HEAT_EXTENT.latMin,HEAT_EXTENT.lngMin],[HEAT_EXTENT.latMin+HEAT_EXTENT.dLat,HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng]],
+    {opacity:.8,interactive:false,pane:'overlayPane'}).addTo(map);
 }
 /* 要素数值标注层：稀疏格点挂单位小标签 */
 function addLabels(group,key){
@@ -905,71 +879,74 @@ function addRegionFarms(group){
     }
   });
 }
-/* 风场粒子层（参考 windy / leaflet-velocity 的粒子流效果，内置演示格点） */
-let windAnim=null, windCanvas=null;
-function stopWind(){ if(windAnim){cancelAnimationFrame(windAnim);windAnim=null;} if(windCanvas){windCanvas.remove();windCanvas=null;} }
-/* 台风涡旋风场：围绕中心气旋式切向 + 弱辐合 + 随机扰动；返回 {ang,sp}（假数据 Demo） */
-function tyVortexWind(lat,lng,cl){
-  const dx=lng-cl[1], dy=lat-cl[0];
-  const r=Math.hypot(dx,dy)||0.001;
-  const tx=-dy/r, ty=dx/r;            // 北半球逆时针切向单位向量
-  const rx=-dx/r, ry=-dy/r;          // 径向向内（弱辐合）
-  const vt=0.9*Math.min(1,r/1.2)*Math.max(0.28,1-r/4.5);
-  const vr=vt*0.25;
-  const pa=gridRand((lat*100|0),(lng*100|0))*Math.PI*2;
-  const du=tx*vt+rx*vr+Math.cos(pa)*0.12;
-  const dv=ty*vt+ry*vr+Math.sin(pa)*0.12;
-  return {ang:Math.atan2(dv,du), sp:Math.hypot(du,dv)};
+/* 风场粒子层：leaflet-velocity 成熟 Canvas 粒子（Mock U/V 格点，标准 grib2json 结构） */
+const WIND_GRID={ lngMin:120.45, lngMax:121.45, latNorth:32.55, latSouth:31.80, nx:21, ny:16 };
+/* 构造 U/V 分量记录数组；mode: 'coast' 沿海东南风 | 'typhoon' 围绕中心涡旋 */
+function buildWindRecords(mode,center){
+  const nx=WIND_GRID.nx, ny=WIND_GRID.ny;
+  let lngMin,lngMax,latNorth,latSouth;
+  if(mode==='typhoon'&&center){
+    lngMin=center[1]-0.7; lngMax=center[1]+0.7;
+    latNorth=center[0]+0.55; latSouth=center[0]-0.55;
+  }else{
+    lngMin=WIND_GRID.lngMin; lngMax=WIND_GRID.lngMax;
+    latNorth=WIND_GRID.latNorth; latSouth=WIND_GRID.latSouth;
+  }
+  const dx=(lngMax-lngMin)/(nx-1), dy=(latNorth-latSouth)/(ny-1);
+  const uArr=new Array(nx*ny), vArr=new Array(nx*ny);
+  let p=0;
+  for(let j=0;j<ny;j++){
+    const lat=latNorth-j*dy;
+    for(let i=0;i<nx;i++){
+      const lng=lngMin+i*dx;
+      let u,v;
+      if(mode==='typhoon'&&center){
+        const cx=center[1], cy=center[0];
+        const rx0=lng-cx, ry0=lat-cy, r=Math.hypot(rx0,ry0)||0.001;
+        const tx=-ry0/r, ty=rx0/r;          // 北半球逆时针切向
+        const rx=-rx0/r, ry=-ry0/r;        // 弱辐合向内
+        const vt=4.5*Math.min(1,r/0.5)*Math.max(0.25,1-r/2.6);
+        const vr=vt*0.22;
+        const n=gridRand(i*3+j,j*5)-0.5;
+        u=tx*vt+rx*vr+n*0.8; v=ty*vt+ry*vr+n*0.8;
+      }else{
+        const n=gridRand(i,j), m=gridRand(j,i), sp=2.2+m*3.5;
+        u=-sp*0.85+(n-0.5)*1.0; v=sp*0.55+(m-0.5)*1.0;
+      }
+      uArr[p]=u; vArr[p]=v; p++;
+    }
+  }
+  const base={lo1:lngMin,la1:latNorth,lo2:lngMax,la2:latSouth,dx,dy,nx,ny,refTime:Date.now(),forecastTime:0};
+  return [
+    {data:uArr, header:Object.assign({parameterCategory:2,parameterNumber:2},base)},
+    {data:vArr, header:Object.assign({parameterCategory:2,parameterNumber:3},base)}
+  ];
 }
-function addWindParticles(map, opt){
-  opt=opt||{};
+let velocityLayer=null;
+function stopWind(){
+  if(velocityLayer){ try{ mapInst&&mapInst.removeLayer(velocityLayer); }catch(e){} velocityLayer=null; }
+}
+function addWindLayer(map,mode,center){
   stopWind();
-  const box=map.getContainer();
-  windCanvas=document.createElement("canvas");
-  windCanvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1000;";
-  box.appendChild(windCanvas);
-  const ctx=windCanvas.getContext("2d");
-  const B=opt.bounds||{latMin:31.80,lngMin:120.45,dLat:0.60,dLng:1.00};
-  const count=opt.count||140, trail=opt.trail||5;
-  const windFn=opt.windFn||((lat,lng)=>{
-    const i=Math.min(5,Math.max(0,Math.round((lat-B.latMin)/B.dLat*5)));
-    const j=Math.min(5,Math.max(0,Math.round((lng-B.lngMin)/B.dLng*5)));
-    return gridWind(i,j);
+  if(typeof L==='undefined'||!L.velocityLayer) return;
+  const isTy=mode==='typhoon';
+  const colorScale=isTy
+    ? ["rgba(255,255,255,.7)","rgba(214,238,255,.85)","#ffffff"]
+    : ["rgb(36,104,180)","rgb(60,157,194)","rgb(128,205,193)","rgb(151,218,168)","rgb(198,231,181)","rgb(238,247,217)","rgb(255,238,159)","rgb(252,217,125)","rgb(255,182,100)","rgb(252,150,75)","rgb(250,112,52)","rgb(245,64,32)","rgb(237,45,28)","rgb(220,24,32)","rgb(180,0,35)"];
+  velocityLayer=L.velocityLayer({
+    displayValues:false,
+    data:buildWindRecords(mode,center),
+    minVelocity:0, maxVelocity:12,
+    velocityScale:0.03,
+    particleAge:70,
+    lineWidth:1.3,
+    particleMultiplier:1/300,
+    frameRate:15,
+    opacity:0.9,
+    colorScale:colorScale,
+    paneName:"overlayPane"
   });
-  const parts=[]; let seed=20261129;
-  const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
-  /* 粒子始终在当前地图视野内生成/重生，保证流线铺满可见区域 */
-  const viewB=()=>{ const b=map.getBounds(); return {latMin:b.getSouth(),latMax:b.getNorth(),lngMin:b.getWest(),lngMax:b.getEast()}; };
-  const spawn=p=>{ const vb=viewB(); p.lat=vb.latMin+rnd()*(vb.latMax-vb.latMin); p.lng=vb.lngMin+rnd()*(vb.lngMax-vb.lngMin); p.age=0;p.max=60+rnd()*80;p.trail=[]; };
-  for(let k=0;k<count;k++){const p={};spawn(p);parts.push(p);}
-  const resize=()=>{const r=box.getBoundingClientRect(); if(r.width<2||r.height<2) return; windCanvas.width=r.width;windCanvas.height=r.height;};
-  resize(); map.on("resize move zoomend",resize);
-  const step=()=>{
-    if(!windCanvas) return;
-    ctx.clearRect(0,0,windCanvas.width,windCanvas.height);
-    ctx.lineWidth=1.3; ctx.lineCap="round";
-    parts.forEach(p=>{
-      const w=windFn(p.lat,p.lng), prev=[p.lat,p.lng];
-      p.lat+=Math.sin(w.ang)*w.sp*0.026;
-      p.lng+=Math.cos(w.ang)*w.sp*0.026;
-      p.age++;
-      p.trail.push(prev); if(p.trail.length>trail) p.trail.shift();
-      const vb=viewB();
-      if(p.age>p.max||p.lat<vb.latMin-0.05||p.lat>vb.latMax+0.05||p.lng<vb.lngMin-0.05||p.lng>vb.lngMax+0.05){ spawn(p); return; }
-      const b=map.latLngToContainerPoint([p.lat,p.lng]);
-      p.trail.forEach((t,k)=>{
-        const a=map.latLngToContainerPoint(t);
-        ctx.strokeStyle=`rgba(255,255,255,${0.30+0.16*k})`;
-        ctx.beginPath();ctx.moveTo(a.x,a.y);
-        const nx=k<p.trail.length-1?map.latLngToContainerPoint(p.trail[k+1]):b;
-        ctx.lineTo(nx.x,nx.y);ctx.stroke();
-      });
-      ctx.strokeStyle="rgba(255,255,255,.95)";
-      ctx.beginPath();ctx.moveTo(map.latLngToContainerPoint(prev).x,map.latLngToContainerPoint(prev).y);ctx.lineTo(b.x,b.y);ctx.stroke();
-    });
-    windAnim=requestAnimationFrame(step);
-  };
-  step();
+  velocityLayer.addTo(map);
 }
 function baseTile(){
   return L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',{subdomains:['1','2','3','4'],maxZoom:18});
@@ -979,8 +956,8 @@ let heatGroup=null, labelGroup=null, farmGroup=null;
 function renderMonitorLayers(){
   if(!mapInst) return;
   heatGroup.clearLayers(); labelGroup.clearLayers();
-  addHeatCanvas(mapInst,activeLayer);
-  if(activeLayer==="wind") addWindParticles(mapInst); else stopWind();
+  addHeatOverlay(mapInst,activeLayer);
+  if(activeLayer==="wind") addWindLayer(mapInst,"coast"); else stopWind();
   addLabels(labelGroup,activeLayer);
 }
 function initMonitorMap(){
@@ -1050,6 +1027,7 @@ function setTyIdx(i){
   const n=TYPHOON.track.length;
   tyIdx=((i%n)+n)%n;
   renderTyFocus();
+  if(tyWindOn) startTyWind();
   if(mapInst) mapInst.panTo(TYPHOON.track[tyIdx].ll);
   syncTyAxis(); updateTyCard();
 }
@@ -1081,10 +1059,7 @@ function syncTyAxis(){
 let tyWindOn=true;
 function startTyWind(){
   if(!mapInst||!tyWindOn) return;
-  addWindParticles(mapInst,{
-    count:260, trail:10,
-    windFn:(lat,lng)=>tyVortexWind(lat,lng,TYPHOON.track[tyIdx].ll)
-  });
+  addWindLayer(mapInst,"typhoon",TYPHOON.track[tyIdx].ll);
 }
 function toggleTyWind(){
   tyWindOn=!tyWindOn;
@@ -1658,5 +1633,7 @@ setTimeout(()=>{
 },1600);
 </script>
 <script src="https://fastly.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://fastly.jsdelivr.net/npm/leaflet-velocity@2.1.4/dist/leaflet-velocity.min.js"></script>
+<script src="https://fastly.jsdelivr.net/npm/heatmap.js@2.0.2/heatmap.js"></script>
 </body>
 </html>
