@@ -167,13 +167,21 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .dock-metric .dm-unit{font-size:11px;color:var(--sub);font-weight:400;}
 .dock-player{display:flex;align-items:center;gap:10px;margin-top:11px;}
 .player-btns{display:flex;gap:6px;flex-shrink:0;}
-.pbtn{width:32px;height:32px;border-radius:10px;background:#F4F7FB;border:none;display:flex;align-items:center;justify-content:center;color:var(--blue);cursor:pointer;padding:0;}
+.pbtn{width:32px;height:32px;border-radius:10px;background:#F4F7FB;border:none;display:flex;align-items:center;justify-content:center;color:var(--blue);cursor:pointer;padding:0;flex-shrink:0;}
 .pbtn.play{background:var(--blue);color:#fff;}
-.time-axis{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;}
-.time-axis::-webkit-scrollbar{display:none;}
-.ta-item{flex-shrink:0;min-width:44px;text-align:center;padding:6px 4px;border-radius:9px;background:#F4F7FB;font-size:11px;color:var(--sub);cursor:pointer;}
-.ta-item.active{background:var(--blue);color:#fff;font-weight:600;}
-.ta-h{font-size:11px;}
+.pbtn svg{width:13px;height:13px;display:block;position:static;}
+.pbtn.play svg{width:12px;height:12px;}
+.ta-track{position:relative;flex:1;min-width:0;padding-top:24px;}
+.ta-bubble{position:absolute;top:0;transform:translateX(-50%);background:var(--blue);color:#fff;font-size:11px;font-weight:600;border-radius:8px;padding:3px 9px;white-space:nowrap;pointer-events:none;z-index:2;}
+.ta-bubble:after{content:'';position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid var(--blue);}
+.ta-line{position:relative;height:16px;}
+.ta-line:before{content:'';position:absolute;left:0;right:0;top:7px;height:1.5px;background:#D8E2EE;border-radius:2px;}
+.ta-tick{position:absolute;top:0;width:20px;height:16px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.ta-tick:before{content:'';width:1px;height:8px;background:#C3D0E0;}
+.ta-tick.active:before{background:transparent;}
+.ta-dot{width:10px;height:10px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 1px 5px rgba(22,119,255,.45);}
+.ta-datelayer{position:relative;height:15px;}
+.ta-date{position:absolute;top:0;transform:translateX(-50%);font-size:10px;color:var(--sub);white-space:nowrap;}
 .wx-label{background:transparent;border:none;}
 .wx-tag{display:inline-block;background:rgba(255,255,255,.92);border:1px solid var(--line);border-left:3px solid var(--wc);border-radius:7px;padding:1px 5px;font-size:10.5px;font-weight:600;color:var(--text);box-shadow:0 2px 6px rgba(31,64,120,.12);white-space:nowrap;}
 .wx-tag i{font-style:normal;font-size:9px;color:var(--sub);margin-left:1px;}
@@ -407,7 +415,15 @@ let activeLayer="rain";
 /* 逐小时时间轴：未来 24 帧，当前帧索引 / 播放状态 */
 const FRAME_COUNT=24;
 let frameIdx=0, playing=false, playTimer=null;
-function frameLabel(i){ const d=new Date(Date.now()+i*3600*1000); return String(d.getHours()).padStart(2,'0')+":00"; }
+function frameDate(i){ const d=new Date(Date.now()+i*3600*1000); return d.getDate()+"日"; }
+function frameBubble(i){ const d=new Date(Date.now()+i*3600*1000); return d.getDate()+"日"+String(d.getHours()).padStart(2,'0')+"时"; }
+function framePct(i,n){ return n>1?(i/(n-1))*100:0; }
+function bubblePct(i,n){ return Math.min(88,Math.max(12,framePct(i,n))); }
+function bubblePos(i,n){
+  if(i===0) return {left:'0%',tr:'translateX(0)'};
+  if(i===n-1) return {left:'100%',tr:'translateX(-100%)'};
+  return {left:bubblePct(i,n)+'%',tr:'translateX(-50%)'};
+}
 function pubTime(){ const d=new Date(); return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:00 发布`; }
 /* 七个行政区近似经纬度中心（Demo 占位，后续接入真实边界坐标） */
 const REGION_GEO={
@@ -1026,9 +1042,15 @@ function updateTyPlayBtn(){
     : '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 }
 function syncTyAxis(){
-  const ax=document.getElementById('tyAxis'); if(!ax) return;
-  ax.querySelectorAll('.ta-item').forEach((el,i)=>el.classList.toggle('active',i===tyIdx));
-  const act=ax.querySelector('.ta-item.active'); if(act) act.scrollIntoView({inline:'center',block:'nearest'});
+  const ax=$('tyAxis'); if(!ax) return;
+  const n=TYPHOON.track.length;
+  ax.querySelectorAll('.ta-tick').forEach((el,i)=>{
+    const act=i===tyIdx;
+    el.classList.toggle('active',act);
+    el.innerHTML=act?'<span class="ta-dot"></span>':'';
+  });
+  const bub=$('tyBubble');
+  if(bub){ const bp=bubblePos(tyIdx,n); bub.style.left=bp.left; bub.style.transform=bp.tr; bub.textContent=TYPHOON.track[tyIdx].time; }
 }
 function initTyphoonMap(){
   const el=$('leafletTyphoon'); if(!el) return;
@@ -1140,8 +1162,14 @@ function viewMonitor(){
           <button class="pbtn play" onclick="togglePlay()" aria-label="播放暂停">${playing?'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z"/></svg>':'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'}</button>
           <button class="pbtn" onclick="stepFrame(1)" aria-label="下一帧"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6v12l9.5-6z"/></svg></button>
         </div>
-        <div class="time-axis" id="timeAxis">
-          ${Array.from({length:FRAME_COUNT},(_,i)=>`<div class="ta-item ${i===frameIdx?"active":""}" onclick="setFrameIdx(${i})"><span class="ta-h">${frameLabel(i)}</span></div>`).join("")}
+        <div class="ta-track" id="timeAxis">
+          <div class="ta-bubble" id="taBubble" style="left:${bubblePos(frameIdx,FRAME_COUNT).left};transform:${bubblePos(frameIdx,FRAME_COUNT).tr}">${frameBubble(frameIdx)}</div>
+          <div class="ta-line">
+            ${Array.from({length:FRAME_COUNT},(_,i)=>`<div class="ta-tick ${i===frameIdx?"active":""}" style="left:${framePct(i,FRAME_COUNT)}%" onclick="setFrameIdx(${i})">${i===frameIdx?'<span class="ta-dot"></span>':''}</div>`).join("")}
+          </div>
+          <div class="ta-datelayer">
+            ${Array.from({length:FRAME_COUNT},(_,i)=>{const show=i===0||frameDate(i)!==frameDate(i-1);return show?`<span class="ta-date" style="left:${framePct(i,FRAME_COUNT)}%">${frameDate(i)}</span>`:'';}).join("")}
+          </div>
         </div>
       </div>
     </div>
@@ -1164,9 +1192,14 @@ function updatePlayBtn(){
 }
 function stopPlay(){ if(playTimer){clearInterval(playTimer);playTimer=null;} playing=false; }
 function syncAxis(){
-  const ax=document.getElementById('timeAxis'); if(!ax) return;
-  ax.querySelectorAll('.ta-item').forEach((el,i)=>el.classList.toggle('active',i===frameIdx));
-  const act=ax.querySelector('.ta-item.active'); if(act) act.scrollIntoView({inline:'center',block:'nearest'});
+  const ax=$('timeAxis'); if(!ax) return;
+  ax.querySelectorAll('.ta-tick').forEach((el,i)=>{
+    const act=i===frameIdx;
+    el.classList.toggle('active',act);
+    el.innerHTML=act?'<span class="ta-dot"></span>':'';
+  });
+  const bub=$('taBubble');
+  if(bub){ const bp=bubblePos(frameIdx,FRAME_COUNT); bub.style.left=bp.left; bub.style.transform=bp.tr; bub.textContent=frameBubble(frameIdx); }
 }
 
 /* ================= 视图：街道列表 ================= */
@@ -1419,8 +1452,14 @@ function viewTyphoon(){
             <button class="pbtn play" id="tyPlayBtn" onclick="toggleTyPlay()" aria-label="播放暂停">${tyPlaying?'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z"/></svg>':'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'}</button>
             <button class="pbtn" onclick="stepTy(1)" aria-label="下一帧"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6v12l9.5-6z"/></svg></button>
           </div>
-          <div class="time-axis" id="tyAxis">
-            ${TYPHOON.track.map((p,i)=>`<div class="ta-item ${i===tyIdx?"active":""}" onclick="setTyIdx(${i})"><span class="ta-h">${p.time.slice(6)}</span></div>`).join("")}
+          <div class="ta-track" id="tyAxis">
+            <div class="ta-bubble" id="tyBubble" style="left:${bubblePos(tyIdx,TYPHOON.track.length).left};transform:${bubblePos(tyIdx,TYPHOON.track.length).tr}">${TYPHOON.track[tyIdx].time}</div>
+            <div class="ta-line">
+              ${TYPHOON.track.map((p,i)=>`<div class="ta-tick ${i===tyIdx?"active":""}" style="left:${framePct(i,TYPHOON.track.length)}%" onclick="setTyIdx(${i})">${i===tyIdx?'<span class="ta-dot"></span>':''}</div>`).join("")}
+            </div>
+            <div class="ta-datelayer">
+              ${TYPHOON.track.map((p,i)=>{const d=p.time.slice(0,5);const show=i===0||d!==TYPHOON.track[i-1].time.slice(0,5);return show?`<span class="ta-date" style="left:${framePct(i,TYPHOON.track.length)}%">${d}</span>`:'';}).join("")}
+            </div>
           </div>
         </div>
       </div>
