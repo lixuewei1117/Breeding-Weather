@@ -154,11 +154,27 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .map-fab-left{position:absolute;left:12px;top:12px;background:var(--blue);color:#fff;border-radius:14px;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;box-shadow:0 8px 20px rgba(22,119,255,.35);cursor:pointer;z-index:10;}
 .map-fab-left svg{width:18px;height:18px;display:block;flex-shrink:0;}
 .map-fab-left .fab-txt{flex:0;line-height:1;}
-.loc-btn{position:absolute;right:12px;bottom:150px;width:36px;height:36px;border-radius:12px;background:#fff;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;color:var(--blue);cursor:pointer;z-index:10;}
-.loc-btn svg{width:14px;height:14px;}
-.map-dock{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(255,255,255,.96);border-radius:16px;box-shadow:var(--shadow);padding:14px;z-index:10;}
-.map-dock .dock-title{font-size:14px;font-weight:700;margin-bottom:4px;}
-.map-dock .dock-desc{font-size:12px;color:var(--sub);line-height:1.6;}
+.loc-btn{position:absolute;right:12px;bottom:150px;width:38px;height:38px;border-radius:12px;background:#fff;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;color:var(--blue);cursor:pointer;z-index:10;padding:0;}
+.loc-btn svg{width:16px;height:16px;display:block;margin:auto;}
+.map-dock{position:absolute;left:12px;right:12px;bottom:12px;background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:13px 14px 10px;z-index:10;}
+.dock-top{display:flex;align-items:center;gap:11px;}
+.dock-ico{width:34px;height:34px;border-radius:11px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;}
+.dock-main{flex:1;min-width:0;}
+.map-dock .dock-title{font-size:14px;font-weight:700;}
+.map-dock .dock-desc{font-size:11.5px;color:var(--sub);line-height:1.5;margin-top:2px;}
+.dock-metric{font-size:15px;font-weight:700;color:var(--text);white-space:nowrap;}
+.dock-metric .dm-sep{color:var(--sub);font-weight:400;}
+.dock-metric .dm-unit{font-size:11px;color:var(--sub);font-weight:400;}
+.time-axis{display:flex;gap:6px;margin-top:11px;}
+.ta-item{flex:1;text-align:center;padding:7px 0;border-radius:10px;background:#F4F7FB;font-size:12px;color:var(--sub);cursor:pointer;}
+.ta-item.active{background:var(--blue);color:#fff;font-weight:600;}
+.heat-legend{position:absolute;left:12px;bottom:132px;background:rgba(255,255,255,.95);border-radius:12px;padding:9px 11px;box-shadow:var(--shadow);z-index:10;min-width:124px;}
+.heat-legend .lg-title{font-size:11px;color:var(--sub);margin-bottom:6px;}
+.heat-legend .lg-bar{height:8px;border-radius:5px;}
+.heat-legend .lg-ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--sub);margin-top:3px;}
+.heat-legend .lg-wind{font-size:11px;color:var(--text);display:flex;align-items:center;gap:6px;}
+.heat-legend .lg-arrow{width:16px;height:2px;background:var(--green);position:relative;flex-shrink:0;}
+.heat-legend .lg-arrow:after{content:'';position:absolute;right:-1px;top:-2.5px;border-left:5px solid var(--green);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;}
 /* 预警统计卡 */
 .alert-summary{background:linear-gradient(135deg,#2B7DE9,#1677FF);border-radius:var(--radius);padding:18px 16px;color:#fff;box-shadow:var(--shadow);margin-bottom:14px;position:relative;overflow:hidden;}
 .alert-summary .as-deco{position:absolute;right:-30px;top:-40px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.1);}
@@ -340,16 +356,18 @@ const REGIONS = [
   {name:"启东", pts:"230,300 290,320 280,380 220,360", lx:256, ly:345}
 ];
 
-/* 气象图层（参考 windy 的多要素切换） */
+/* 气象图层（参考 windy 的多要素切换；scale 为低→高色阶，unit 单位，low/high 图例刻度） */
 const LAYERS = [
-  {key:"rain", label:"降水", color:"#2F80ED", desc:"未来 24 小时累计降水量分布"},
-  {key:"temp", label:"气温", color:"#F2994A", desc:"实时气温分布（℃）"},
-  {key:"wind", label:"风场", color:"#2EAD66", desc:"风向风速分布"},
-  {key:"hum", label:"湿度", color:"#3FA9F5", desc:"相对湿度分布（%）"},
-  {key:"pres", label:"气压", color:"#8E6FE8", desc:"海平面气压分布（hPa）"},
-  {key:"cloud",label:"云量", color:"#9AA5B1", desc:"云量覆盖分布"}
+  {key:"rain", label:"降水", unit:"mm", color:"#2F80ED", desc:"未来 24 小时累计降水量分布", low:"0", high:"60+", scale:["#E8F3FF","#9CCBFA","#2F80ED","#1659B8"]},
+  {key:"temp", label:"气温", unit:"℃", color:"#F2994A", desc:"实时气温分布", low:"15", high:"32", scale:["#DCEEFF","#FBD9A8","#F2994A","#D9531E"]},
+  {key:"wind", label:"风场", unit:"m/s", color:"#2EAD66", desc:"风向风速分布", low:"0", high:"12", scale:null},
+  {key:"hum", label:"湿度", unit:"%", color:"#3FA9F5", desc:"相对湿度分布", low:"40", high:"95", scale:["#EAF7FF","#A9DDF6","#3FA9F5","#1B7FB8"]},
+  {key:"pres", label:"气压", unit:"hPa", color:"#8E6FE8", desc:"海平面气压分布", low:"995", high:"1015", scale:["#F0EBFC","#C2B2F2","#8E6FE8","#5E3FB8"]},
+  {key:"cloud",label:"云量", unit:"%", color:"#9AA5B1", desc:"云量覆盖分布", low:"0", high:"100", scale:["#F0F2F5","#C6CFD9","#9AA5B1","#5F6B78"]}
 ];
 let activeLayer="rain";
+let activeFrame="now";
+const FRAMES=[{k:"now",label:"现在"},{k:"3h",label:"3h"},{k:"24h",label:"24h"},{k:"72h",label:"72h"}];
 
 /* 预警列表 */
 const ALERTS = [
@@ -709,17 +727,30 @@ function offlineFallback(el, useSvg, msg){
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
 /* 风场格点风向量（角度 / 风速，Demo 占位，待真实格点风场替换） */
 function gridWind(i,j){ const ang=gridRand(i,j)*Math.PI*2; const sp=0.25+gridRand(j,i)*0.65; return {ang,sp}; }
-/* 非风场要素：平滑渐变热力网格（半透明圆叠加） */
+/* 按色阶数组取档色（v:0~1） */
+function scaleColor(scale,v){ if(!scale) return "#2EAD66"; const n=scale.length-1; return scale[Math.min(n,Math.floor(v*n))]; }
+/* 非风场要素：色阶渐变热力网格（半透明圆叠加，帧偏移改变演示分布） */
 function addHeatGrid(map,key){
   const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
-  const cl=layer.color, latC=32.10, lngC=120.95, N=8;
+  const scale=layer.scale, latC=32.10, lngC=120.95, N=11;
+  const f=FRAMES.findIndex(x=>x.k===activeFrame);
   for(let i=0;i<N;i++){
     for(let j=0;j<N;j++){
-      const lat=latC-0.30+i*(0.60/(N-1));
-      const lng=lngC-0.50+j*(1.00/(N-1));
-      const v=gridRand(i*3,j*5);
-      L.circle([lat,lng],{radius:7000+v*15000,color:cl,weight:0,fillColor:cl,fillOpacity:.12+v*.16}).addTo(map);
+      const lat=latC-0.32+i*(0.64/(N-1));
+      const lng=lngC-0.52+j*(1.04/(N-1));
+      let v=gridRand(i*3+f,j*5-f); v=v-Math.floor(v);
+      const col=scaleColor(scale,v);
+      L.circle([lat,lng],{radius:9000+v*17000,color:col,weight:0,fillColor:col,fillOpacity:.38+v*.30}).addTo(map);
     }
+  }
+}
+/* 南通区域散户散点（固定种子，刷新不跳动；重点街道大标记叠加在上层） */
+function addFarmDots(map){
+  let seed=20261129; const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  const n=42;
+  for(let i=0;i<n;i++){
+    const lat=31.86+rnd()*0.68, lng=120.72+rnd()*0.62;
+    L.circleMarker([lat,lng],{radius:3.5,color:'#fff',weight:1,fillColor:'#1677FF',fillOpacity:.7}).addTo(map);
   }
 }
 /* 风场粒子层（参考 windy / leaflet-velocity 的粒子流效果，内置演示格点） */
@@ -733,7 +764,7 @@ function addWindParticles(map){
   box.appendChild(windCanvas);
   const ctx=windCanvas.getContext("2d");
   const NL=6,NG=6, latMin=31.80,lngMin=120.45, dLat=0.60,dLng=1.00;
-  const P=70, parts=[]; let seed=20261129;
+  const P=85, parts=[]; let seed=20261129;
   const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
   const spawn=p=>{p.lat=latMin+rnd()*dLat;p.lng=lngMin+rnd()*dLng;p.age=0;p.max=60+rnd()*80;};
   for(let k=0;k<P;k++){const p={};spawn(p);parts.push(p);}
@@ -747,7 +778,7 @@ function addWindParticles(map){
   const step=()=>{
     if(!windCanvas) return;
     ctx.clearRect(0,0,windCanvas.width,windCanvas.height);
-    ctx.lineWidth=1.2; ctx.strokeStyle="rgba(46,173,102,.75)";
+    ctx.lineWidth=1.6; ctx.strokeStyle="rgba(38,155,92,.9)";
     parts.forEach(p=>{
       const w=windAt(p.lat,p.lng), prev=[p.lat,p.lng];
       p.lat+=Math.sin(w.ang)*w.sp*0.012;
@@ -771,6 +802,7 @@ function initMonitorMap(){
   mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.10,120.95],10);
   baseTile().addTo(mapInst);
   if(activeLayer==="wind") addWindParticles(mapInst); else addHeatGrid(mapInst,activeLayer);
+  addFarmDots(mapInst);
   STREETS.forEach(s=>{
     const g=STREET_GEO[s.id]; if(!g) return;
     L.circleMarker(g,{radius:9,color:'#fff',weight:2.5,fillColor:LEVEL_COLOR[s.level],fillOpacity:1})
@@ -847,6 +879,7 @@ function monitorSvg(){
 }
 function viewMonitor(){
   const layer=LAYERS.find(l=>l.key===activeLayer);
+  const grad=layer.scale?`linear-gradient(90deg,${layer.scale.join(',')})`:"none";
   return `
   ${topbar("实时监控")}
   <div class="map-full">
@@ -855,14 +888,32 @@ function viewMonitor(){
     <div class="layer-stack">
       ${LAYERS.map(l=>`<div class="layer-btn ${activeLayer===l.key?"active":""}" onclick="setLayer('${l.key}')"><span class="ldot" style="background:${l.color}"></span>${l.label}</div>`).join("")}
     </div>
-    <div class="loc-btn" onclick="toast('Demo：定位待接入')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.1-7-11a7 7 0 1114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></div>
+    <div class="loc-btn" onclick="toast('Demo：定位待接入')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.1-7-11a7 7 0 1114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></div>
+    <div class="heat-legend">
+      ${layer.scale?`
+        <div class="lg-title">${layer.label} · ${layer.unit}</div>
+        <div class="lg-bar" style="background:${grad}"></div>
+        <div class="lg-ticks"><span>${layer.low}</span><span>${layer.high}</span></div>`
+      :`<div class="lg-title">${layer.label} · ${layer.unit}</div>
+        <div class="lg-wind"><span class="lg-arrow"></span>风速 ${layer.low}~${layer.high} ${layer.unit}</div>`}
+    </div>
     <div class="map-dock">
-      <div class="dock-title">${layer.label}分布 · ${STREETS.length} 个重点街道</div>
-      <div class="dock-desc">${layer.desc}；点位颜色对应当前养殖风险等级，点左上角「养殖户列表」查看街道明细。</div>
+      <div class="dock-top">
+        <span class="dock-ico" style="background:${layer.color}"></span>
+        <div class="dock-main">
+          <div class="dock-title">${layer.label}分布</div>
+          <div class="dock-desc">${layer.desc}</div>
+        </div>
+        <div class="dock-metric">${layer.low}<span class="dm-sep">~</span>${layer.high}<span class="dm-unit"> ${layer.unit}</span></div>
+      </div>
+      <div class="time-axis">
+        ${FRAMES.map(f=>`<div class="ta-item ${activeFrame===f.k?"active":""}" onclick="setFrame('${f.k}')">${f.label}</div>`).join("")}
+      </div>
     </div>
   </div>`;
 }
 function setLayer(k){ activeLayer=k; render(); }
+function setFrame(k){ activeFrame=k; render(); }
 
 /* ================= 视图：街道列表 ================= */
 let monitorFilter="全部";
