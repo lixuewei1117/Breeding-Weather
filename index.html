@@ -407,7 +407,7 @@ const LAYERS = [
   {key:"wind", label:"风场", unit:"m/s", color:"#2EAD66", desc:"风向风速分布", low:"0", high:"12", scale:null},
   {key:"hum", label:"湿度", unit:"%", color:"#3FA9F5", desc:"相对湿度分布", low:"40", high:"95", scale:["#EAF7FF","#A9DDF6","#3FA9F5","#1B7FB8"]},
   {key:"pres", label:"气压", unit:"hPa", color:"#8E6FE8", desc:"海平面气压分布", low:"995", high:"1015", scale:["#F0EBFC","#C2B2F2","#8E6FE8","#5E3FB8"]},
-  {key:"cloud",label:"云量", unit:"%", color:"#9AA5B1", desc:"云量覆盖分布", low:"0", high:"100", scale:["#F0F2F5","#C6CFD9","#9AA5B1","#5F6B78"]}
+  {key:"cloud",label:"雷达", unit:"dBZ", color:"#EF4444", desc:"雷达反射率分布", low:"5", high:"70", scale:["#3B82C4","#22D3EE","#22C55E","#FACC15","#F97316","#EF4444","#D946EF","#7C3AED"]}
 ];
 /* 季节判定：按帧时刻月份（北半球四季） */
 function seasonOfFrame(fi){ const d=new Date(Date.now()+(fi||0)*3600*1000); const m=d.getMonth()+1; if(m===12||m<=2) return "winter"; if(m<=5) return "spring"; if(m<=8) return "summer"; return "autumn"; }
@@ -417,7 +417,7 @@ const SEASON_RANGE={
   hum:  {winter:[50,75], spring:[55,80], summer:[70,95], autumn:[55,78]},
   rain: {winter:[0,10],   spring:[0,25],  summer:[0,60],  autumn:[0,20]},
   pres: {winter:[1015,1028], spring:[1010,1020], summer:[1000,1010], autumn:[1010,1022]},
-  cloud:{winter:[30,85],  spring:[30,75], summer:[35,90], autumn:[20,65]},
+  cloud:{winter:[5,45],   spring:[5,55],  summer:[10,70], autumn:[5,50]},
   wind: {winter:[2,10],  spring:[2,9],   summer:[1,8],   autumn:[2,10]}
 };
 function rangeOf(key,fi){ const s=seasonOfFrame(fi); return (SEASON_RANGE[key]&&SEASON_RANGE[key][s])||[0,100]; }
@@ -687,12 +687,12 @@ const LAYER_IC = {
   wind:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h9a3 3 0 10-3-3M3 12h13a3 3 0 11-3 3M3 16h7a2.5 2.5 0 11-2.5 2.5"/></svg>',
   hum:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3s6.5 7.2 6.5 11.5a6.5 6.5 0 11-13 0C5.5 10.2 12 3 12 3z"/></svg>',
   pres:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 12l4-4"/><path d="M4 12a8 8 0 1116 0"/></svg>',
-  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 18a5 5 0 111-9.9A6 6 0 0119 11a4 4 0 01-1 7.9z"/></svg>'
+  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 12l6-6"/></svg>'
 };
 /* 台风页右侧图层占位图标 */
 const SIDE_IC = {
   radar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 12l6-6"/></svg>',
-  cloud:LAYER_IC.cloud,
+  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 18a5 5 0 111-9.9A6 6 0 0119 11a4 4 0 01-1 7.9z"/></svg>',
   wind:LAYER_IC.wind,
   wave:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 8c2.5-2 5.5-2 8 0s5.5 2 8 0 4-1.5 4 0M2 13c2.5-2 5.5-2 8 0s5.5 2 8 0 4-1.5 4 0M2 18c2.5-2 5.5-2 8 0s5.5 2 8 0 4-1.5 4 0"/></svg>',
   more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>'
@@ -875,9 +875,9 @@ function fieldValue(key,lng,lat,fi){
     case "pres": { // 大范围东西梯度 + 弱扰动，压差拉开
       v=0.5+0.40*(x-0.5)+0.06*n; break;
     }
-    case "cloud": { // 云量跟随雨团分布，晴空区偏低
-      const c1=gauss2d(x,y,0.30,0.62,0.22), c2=gauss2d(x,y,0.72,0.35,0.24);
-      v=0.18+0.62*Math.max(c1,c2)+0.12*n; break;
+    case "cloud": { // 雷达反射率：多个紧凑回波团，强中心高 dBZ，周边弱回波，晴空区趋零
+      const e1=gauss2d(x,y,0.30,0.62,0.16), e2=gauss2d(x,y,0.72,0.35,0.18), e3=gauss2d(x,y,0.55,0.70,0.13);
+      v=0.02+0.88*Math.max(e1,e2,e3)+0.08*n; break;
     }
     default: v=n;
   }
