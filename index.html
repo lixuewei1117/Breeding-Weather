@@ -165,9 +165,18 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .dock-metric{font-size:15px;font-weight:700;color:var(--text);white-space:nowrap;}
 .dock-metric .dm-sep{color:var(--sub);font-weight:400;}
 .dock-metric .dm-unit{font-size:11px;color:var(--sub);font-weight:400;}
-.time-axis{display:flex;gap:6px;margin-top:11px;}
-.ta-item{flex:1;text-align:center;padding:7px 0;border-radius:10px;background:#F4F7FB;font-size:12px;color:var(--sub);cursor:pointer;}
+.dock-player{display:flex;align-items:center;gap:10px;margin-top:11px;}
+.player-btns{display:flex;gap:6px;flex-shrink:0;}
+.pbtn{width:32px;height:32px;border-radius:10px;background:#F4F7FB;border:none;display:flex;align-items:center;justify-content:center;color:var(--blue);cursor:pointer;padding:0;}
+.pbtn.play{background:var(--blue);color:#fff;}
+.time-axis{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;}
+.time-axis::-webkit-scrollbar{display:none;}
+.ta-item{flex-shrink:0;min-width:44px;text-align:center;padding:6px 4px;border-radius:9px;background:#F4F7FB;font-size:11px;color:var(--sub);cursor:pointer;}
 .ta-item.active{background:var(--blue);color:#fff;font-weight:600;}
+.ta-h{font-size:11px;}
+.wx-label{background:transparent;border:none;}
+.wx-tag{display:inline-block;background:rgba(255,255,255,.92);border:1px solid var(--line);border-left:3px solid var(--wc);border-radius:7px;padding:1px 5px;font-size:10.5px;font-weight:600;color:var(--text);box-shadow:0 2px 6px rgba(31,64,120,.12);white-space:nowrap;}
+.wx-tag i{font-style:normal;font-size:9px;color:var(--sub);margin-left:1px;}
 .heat-legend{position:absolute;left:12px;bottom:132px;background:rgba(255,255,255,.95);border-radius:12px;padding:9px 11px;box-shadow:var(--shadow);z-index:10;min-width:124px;}
 .heat-legend .lg-title{font-size:11px;color:var(--sub);margin-bottom:6px;}
 .heat-legend .lg-bar{height:8px;border-radius:5px;}
@@ -366,8 +375,30 @@ const LAYERS = [
   {key:"cloud",label:"云量", unit:"%", color:"#9AA5B1", desc:"云量覆盖分布", low:"0", high:"100", scale:["#F0F2F5","#C6CFD9","#9AA5B1","#5F6B78"]}
 ];
 let activeLayer="rain";
-let activeFrame="now";
-const FRAMES=[{k:"now",label:"现在"},{k:"3h",label:"3h"},{k:"24h",label:"24h"},{k:"72h",label:"72h"}];
+/* 逐小时时间轴：未来 24 帧，当前帧索引 / 播放状态 */
+const FRAME_COUNT=24;
+let frameIdx=0, playing=false, playTimer=null;
+function frameLabel(i){ const d=new Date(Date.now()+i*3600*1000); return String(d.getHours()).padStart(2,'0')+":00"; }
+/* 七个行政区近似经纬度中心（Demo 占位，后续接入真实边界坐标） */
+const REGION_GEO={
+  "海安":[32.55,120.46], "如皋":[32.40,120.58], "通州":[32.26,120.72],
+  "如东":[32.42,120.92], "通州湾":[32.20,121.00], "海门":[32.06,121.10], "启东":[31.86,121.24]
+};
+/* 要素数值标注点位（稀疏分布在南通范围） */
+const LABEL_PTS=[[32.48,120.62],[32.42,120.92],[32.30,120.78],[32.22,121.00],[32.10,120.86],[32.04,121.12],[31.92,121.20],[32.36,121.04]];
+/* 各要素演示数值（按点位 + 帧索引生成，固定种子不跳动） */
+function layerValue(key,pi,fi){
+  const v=gridRand(pi*7+fi, pi*3-fi);
+  switch(key){
+    case "rain": return Math.round(v*60);
+    case "temp": return Math.round(15+v*17);
+    case "wind": return Math.round(v*12*10)/10;
+    case "hum": return Math.round(40+v*55);
+    case "pres": return Math.round(995+v*20);
+    case "cloud": return Math.round(v*100);
+  }
+  return Math.round(v*100);
+}
 
 /* 预警列表 */
 const ALERTS = [
@@ -716,7 +747,7 @@ function renderChat(){
 /* ================= 视图：实时监控（地图主页） ================= */
 /* ===== 在线地图（Leaflet + 高德在线瓦片）===== */
 let mapInst=null;
-function destroyMap(){ stopWind(); if(mapInst){ try{mapInst.remove();}catch(e){} mapInst=null; } }
+function destroyMap(){ stopPlay(); stopWind(); heatGroup=labelGroup=farmGroup=null; if(mapInst){ try{mapInst.remove();}catch(e){} mapInst=null; } }
 /* 离线 / 库未加载时的兜底示意，避免地图区域空白 */
 function offlineFallback(el, useSvg, msg){
   if(!el) return;
@@ -729,29 +760,38 @@ function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-M
 function gridWind(i,j){ const ang=gridRand(i,j)*Math.PI*2; const sp=0.25+gridRand(j,i)*0.65; return {ang,sp}; }
 /* 按色阶数组取档色（v:0~1） */
 function scaleColor(scale,v){ if(!scale) return "#2EAD66"; const n=scale.length-1; return scale[Math.min(n,Math.floor(v*n))]; }
-/* 非风场要素：色阶渐变热力网格（半透明圆叠加，帧偏移改变演示分布） */
-function addHeatGrid(map,key){
+/* 非风场要素：色阶渐变热力网格（叠加到指定图层组，随帧改变演示分布） */
+function addHeatGrid(group,key){
   const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
   const scale=layer.scale, latC=32.10, lngC=120.95, N=11;
-  const f=FRAMES.findIndex(x=>x.k===activeFrame);
   for(let i=0;i<N;i++){
     for(let j=0;j<N;j++){
       const lat=latC-0.32+i*(0.64/(N-1));
       const lng=lngC-0.52+j*(1.04/(N-1));
-      let v=gridRand(i*3+f,j*5-f); v=v-Math.floor(v);
+      let v=gridRand(i*3+frameIdx,j*5-frameIdx); v=v-Math.floor(v);
       const col=scaleColor(scale,v);
-      L.circle([lat,lng],{radius:9000+v*17000,color:col,weight:0,fillColor:col,fillOpacity:.38+v*.30}).addTo(map);
+      L.circle([lat,lng],{radius:9000+v*17000,color:col,weight:0,fillColor:col,fillOpacity:.38+v*.30}).addTo(group);
     }
   }
 }
-/* 南通区域散户散点（固定种子，刷新不跳动；重点街道大标记叠加在上层） */
-function addFarmDots(map){
+/* 要素数值标注层：稀疏格点挂单位小标签 */
+function addLabels(group,key){
+  const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
+  LABEL_PTS.forEach((p,pi)=>{
+    const val=layerValue(key,pi,frameIdx);
+    const html=`<span class="wx-tag" style="--wc:${layer.color}">${val}<i>${layer.unit}</i></span>`;
+    L.marker(p,{icon:L.divIcon({className:'wx-label',html:html,iconSize:[null,null],iconAnchor:[8,8]})}).addTo(group);
+  });
+}
+/* 按行政区分组的农户散点（固定种子，刷新不跳动） */
+function addRegionFarms(group){
   let seed=20261129; const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
-  const n=42;
-  for(let i=0;i<n;i++){
-    const lat=31.86+rnd()*0.68, lng=120.72+rnd()*0.62;
-    L.circleMarker([lat,lng],{radius:3.5,color:'#fff',weight:1,fillColor:'#1677FF',fillOpacity:.7}).addTo(map);
-  }
+  Object.values(REGION_GEO).forEach(c=>{
+    for(let k=0;k<4;k++){
+      const lat=c[0]+(rnd()-0.5)*0.07, lng=c[1]+(rnd()-0.5)*0.07;
+      L.circleMarker([lat,lng],{radius:3.5,color:'#fff',weight:1,fillColor:'#1677FF',fillOpacity:.7}).addTo(group);
+    }
+  });
 }
 /* 风场粒子层（参考 windy / leaflet-velocity 的粒子流效果，内置演示格点） */
 let windAnim=null, windCanvas=null;
@@ -795,14 +835,25 @@ function addWindParticles(map){
 function baseTile(){
   return L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',{subdomains:['1','2','3','4'],maxZoom:18});
 }
+let heatGroup=null, labelGroup=null, farmGroup=null;
+/* 局部重绘当前图层（填色/粒子 + 数值标注），不重建地图实例 */
+function renderMonitorLayers(){
+  if(!mapInst) return;
+  heatGroup.clearLayers(); labelGroup.clearLayers();
+  if(activeLayer==="wind") addWindParticles(mapInst); else addHeatGrid(heatGroup,activeLayer);
+  addLabels(labelGroup,activeLayer);
+}
 function initMonitorMap(){
   const el=$('leafletMonitor'); if(!el) return;
   if(typeof L==='undefined'){ offlineFallback(el,true,"离线示意地图 · 联网后加载路网与点位"); return; }
   destroyMap();
   mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.10,120.95],10);
   baseTile().addTo(mapInst);
-  if(activeLayer==="wind") addWindParticles(mapInst); else addHeatGrid(mapInst,activeLayer);
-  addFarmDots(mapInst);
+  heatGroup=L.layerGroup().addTo(mapInst);
+  labelGroup=L.layerGroup().addTo(mapInst);
+  farmGroup=L.layerGroup().addTo(mapInst);
+  renderMonitorLayers();
+  addRegionFarms(farmGroup);
   STREETS.forEach(s=>{
     const g=STREET_GEO[s.id]; if(!g) return;
     L.circleMarker(g,{radius:9,color:'#fff',weight:2.5,fillColor:LEVEL_COLOR[s.level],fillOpacity:1})
@@ -906,14 +957,40 @@ function viewMonitor(){
         </div>
         <div class="dock-metric">${layer.low}<span class="dm-sep">~</span>${layer.high}<span class="dm-unit"> ${layer.unit}</span></div>
       </div>
-      <div class="time-axis">
-        ${FRAMES.map(f=>`<div class="ta-item ${activeFrame===f.k?"active":""}" onclick="setFrame('${f.k}')">${f.label}</div>`).join("")}
+      <div class="dock-player">
+        <div class="player-btns">
+          <button class="pbtn" onclick="stepFrame(-1)" aria-label="上一帧"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM20 6v12L10.5 12z"/></svg></button>
+          <button class="pbtn play" onclick="togglePlay()" aria-label="播放暂停">${playing?'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z"/></svg>':'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'}</button>
+          <button class="pbtn" onclick="stepFrame(1)" aria-label="下一帧"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6v12l9.5-6z"/></svg></button>
+        </div>
+        <div class="time-axis" id="timeAxis">
+          ${Array.from({length:FRAME_COUNT},(_,i)=>`<div class="ta-item ${i===frameIdx?"active":""}" onclick="setFrameIdx(${i})"><span class="ta-h">${frameLabel(i)}</span></div>`).join("")}
+        </div>
       </div>
     </div>
   </div>`;
 }
-function setLayer(k){ activeLayer=k; render(); }
-function setFrame(k){ activeFrame=k; render(); }
+function setLayer(k){ stopPlay(); activeLayer=k; render(); }
+function setFrameIdx(i){ frameIdx=((i%FRAME_COUNT)+FRAME_COUNT)%FRAME_COUNT; renderMonitorLayers(); syncAxis(); }
+function stepFrame(d){ setFrameIdx(frameIdx+d); }
+function togglePlay(){
+  playing=!playing;
+  if(playing){ playTimer=setInterval(()=>{ frameIdx=(frameIdx+1)%FRAME_COUNT; renderMonitorLayers(); syncAxis(); },1000); }
+  else { stopPlay(); }
+  updatePlayBtn();
+}
+function updatePlayBtn(){
+  const b=document.querySelector('.pbtn.play'); if(!b) return;
+  b.innerHTML = playing
+    ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h3.5v12H7zM13.5 6H17v12h-3.5z"/></svg>'
+    : '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+}
+function stopPlay(){ if(playTimer){clearInterval(playTimer);playTimer=null;} playing=false; }
+function syncAxis(){
+  const ax=document.getElementById('timeAxis'); if(!ax) return;
+  ax.querySelectorAll('.ta-item').forEach((el,i)=>el.classList.toggle('active',i===frameIdx));
+  const act=ax.querySelector('.ta-item.active'); if(act) act.scrollIntoView({inline:'center',block:'nearest'});
+}
 
 /* ================= 视图：街道列表 ================= */
 let monitorFilter="全部";
