@@ -176,10 +176,10 @@ td{padding:11px 6px;border-top:1px solid var(--line);}
 .ta-bubble:after{content:'';position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid var(--blue);}
 .ta-line{position:relative;height:16px;}
 .ta-line:before{content:'';position:absolute;left:0;right:0;top:8px;height:1.5px;background:#D8E2EE;border-radius:2px;}
-.ta-tick{position:absolute;top:0;width:20px;height:16px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-.ta-tick:before{content:'';width:1px;height:10px;background:#C3D0E0;}
+.ta-tick{position:absolute;top:0;width:20px;height:16px;transform:translateX(-50%);cursor:pointer;}
+.ta-tick:before{content:'';position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:1px;height:10px;background:#C3D0E0;}
 .ta-tick.active:before{background:transparent;}
-.ta-dot{width:10px;height:10px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 1px 5px rgba(22,119,255,.45);}
+.ta-dot{position:absolute;left:50%;top:8.75px;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 1px 5px rgba(22,119,255,.45);}
 .ta-datelayer{position:relative;height:15px;}
 .ta-date{position:absolute;top:0;transform:translateX(-50%);font-size:10px;color:var(--sub);white-space:nowrap;}
 .wx-label{background:transparent;border:none;}
