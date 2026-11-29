@@ -453,7 +453,7 @@ const LABEL_PTS=[[32.48,120.62],[32.42,120.92],[32.30,120.78],[32.22,121.00],[32
 /* 各要素演示数值（按点位 + 帧索引生成，固定种子不跳动） */
 function layerValue(key,pi,fi){
   const pt=LABEL_PTS[pi]||[32.1,120.9];
-  const v=fieldValue(key,pt[1],pt[0],fi);
+  const v=contrast(fieldValue(key,pt[1],pt[0],fi));
   const [lo,hi]=rangeOf(key,fi), phys=lo+v*(hi-lo);
   switch(key){
     case "wind": return Math.round(phys*10)/10;
@@ -841,7 +841,7 @@ function offlineFallback(el, useSvg, msg){
 /* 固定伪随机（刷新不跳动） */
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
 /* 要素色斑范围：栅格填色纹理贴到该 Leaflet 矩形 */
-const HEAT_EXTENT={ latMin:31.80, lngMin:120.45, dLat:0.62, dLng:1.00, G:13 };
+const HEAT_EXTENT={ latMin:31.55, lngMin:120.35, dLat:1.15, dLng:1.70, G:13 };
 /* 要素空间场：按经纬度生成带大尺度梯度 + 高斯中心 + 平滑扰动的 0~1 伪值，各要素空间格局不同 */
 function gauss2d(x,y,cx,cy,r){ const dx=x-cx, dy=y-cy; return Math.exp(-(dx*dx+dy*dy)/(2*r*r)); }
 function smoothNoise(x,y,fi){
@@ -852,6 +852,8 @@ function smoothNoise(x,y,fi){
   return a+(b-a)*fy;
 }
 const clamp01=v=>Math.min(1,Math.max(0,v));
+/* 中段对比拉伸：把场值向高低两端推，让冷暖/干湿区域色差更分明（仍保持连续渐变） */
+const contrast=v=>clamp01((clamp01(v)-0.5)*1.45+0.5);
 function fieldValue(key,lng,lat,fi){
   const x=(lng-HEAT_EXTENT.lngMin)/HEAT_EXTENT.dLng;
   const y=(lat-HEAT_EXTENT.latMin)/HEAT_EXTENT.dLat;
@@ -859,23 +861,23 @@ function fieldValue(key,lng,lat,fi){
   let v;
   switch(key){
     case "temp": { // 内陆/西北偏热，东南沿海偏凉，叠加一个内陆热中心
-      const hot=gauss2d(x,y,0.38,0.72,0.28);
-      v=0.34+0.28*(0.5*(1-x)+0.5*y)+0.30*hot+0.16*n; break;
+      const hot=gauss2d(x,y,0.38,0.72,0.26);
+      v=0.26+0.32*(0.5*(1-x)+0.5*y)+0.38*hot+0.10*n; break;
     }
     case "hum": { // 与气温反相：东南沿海偏湿，西北内陆偏干
-      const wet=gauss2d(x,y,0.78,0.30,0.30);
-      v=0.30+0.28*(0.5*x+0.5*(1-y))+0.30*wet+0.16*n; break;
+      const wet=gauss2d(x,y,0.78,0.30,0.28);
+      v=0.24+0.32*(0.5*x+0.5*(1-y))+0.38*wet+0.10*n; break;
     }
     case "rain": { // 两个局地雨团，团块集中、周围趋零
-      const r1=gauss2d(x,y,0.30,0.62,0.22), r2=gauss2d(x,y,0.72,0.35,0.26);
-      v=0.04+0.78*Math.max(r1,r2)+0.14*n; break;
+      const r1=gauss2d(x,y,0.30,0.62,0.20), r2=gauss2d(x,y,0.72,0.35,0.24);
+      v=0.03+0.82*Math.max(r1,r2)+0.10*n; break;
     }
-    case "pres": { // 大范围平缓梯度 + 弱扰动
-      v=0.5+0.22*(x-0.5)+0.10*n; break;
+    case "pres": { // 大范围东西梯度 + 弱扰动，压差拉开
+      v=0.5+0.40*(x-0.5)+0.06*n; break;
     }
     case "cloud": { // 云量跟随雨团分布，晴空区偏低
-      const c1=gauss2d(x,y,0.30,0.62,0.24), c2=gauss2d(x,y,0.72,0.35,0.26);
-      v=0.22+0.56*Math.max(c1,c2)+0.18*n; break;
+      const c1=gauss2d(x,y,0.30,0.62,0.22), c2=gauss2d(x,y,0.72,0.35,0.24);
+      v=0.18+0.62*Math.max(c1,c2)+0.12*n; break;
     }
     default: v=n;
   }
@@ -885,7 +887,40 @@ let heatOverlay=null;
 function stopHeat(){
   if(heatOverlay){ try{ mapInst&&mapInst.removeLayer(heatOverlay); }catch(e){} heatOverlay=null; }
 }
-/* 要素连续栅格填色：离屏 Canvas 按高密度网格逐格采样空间场，色阶插值后生成连续纹理贴到地图矩形 */
+/* ===== 南通行政区边界（公开 GeoJSON，跨域可取；失败则色斑不裁剪、保持矩形）===== */
+let ntBoundary=null, boundaryLayer=null, boundaryRequested=false;
+async function loadBoundary(){
+  if(boundaryRequested) return; boundaryRequested=true;
+  try{
+    const r=await fetch('https://geo.datav.aliyun.com/areas_v3/bound/320600_full.json');
+    const j=await r.json();
+    ntBoundary=(j&&j.features)||[];
+    if(mapInst && ntBoundary.length){
+      if(boundaryLayer){ try{mapInst.removeLayer(boundaryLayer);}catch(e){} }
+      boundaryLayer=L.geoJSON({type:'FeatureCollection',features:ntBoundary},{
+        pane:'markerPane', style:{color:'#0E2F5C',weight:1.8,fill:false,opacity:.9}
+      }).addTo(mapInst);
+      renderMonitorLayers(); // 边界就绪后重绘画色，套上轮廓裁剪
+    }
+  }catch(e){ ntBoundary=null; }
+}
+/* 把边界多边形画到 mask 画布（经纬度→画布像素），每个多边形独立路径并填白，用于色斑轮廓裁剪 */
+function paintBoundary(m,geom,W,H,latMax){
+  const polys=geom.type==='MultiPolygon'?geom.coordinates:[geom.coordinates];
+  polys.forEach(poly=>{
+    m.beginPath();
+    poly.forEach(ring=>{
+      ring.forEach((p,i)=>{
+        const px=(p[0]-HEAT_EXTENT.lngMin)/HEAT_EXTENT.dLng*W;
+        const py=(latMax-p[1])/HEAT_EXTENT.dLat*H;
+        i?m.lineTo(px,py):m.moveTo(px,py);
+      });
+      m.closePath();
+    });
+    m.fill();
+  });
+}
+/* 要素连续栅格填色：离屏 Canvas 按高密度网格逐格采样空间场，色阶插值后生成连续纹理贴到地图矩形；轮廓外挖空 */
 function addHeatOverlay(map,key){
   stopHeat();
   const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
@@ -900,10 +935,20 @@ function addHeatOverlay(map,key){
       const lng=HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng*(gx+0.5)/NX;
       const lat=latMax-HEAT_EXTENT.dLat*(gy+0.5)/NY; // 图像 y 向下
       const v=fieldValue(key,lng,lat,frameIdx); // 0~1，按要素空间场取值
-      const [r,g,b]=rampColor(layer.scale,v);
+      const [r,g,b]=rampColor(layer.scale,contrast(v)); // 对比拉伸后再上色阶，区域色差更分明
       ctx.fillStyle=`rgb(${r},${g},${b})`;
       ctx.fillRect(gx*cw,gy*ch,cw+0.6,ch+0.6);
     }
+  }
+  /* 轮廓外挖空：mask 黑底白形，destination-in 只保留南通轮廓内色斑 */
+  if(ntBoundary&&ntBoundary.length){
+    const mask=document.createElement("canvas"); mask.width=W; mask.height=H;
+    const m=mask.getContext("2d");
+    m.fillStyle='#fff'; // canvas 默认透明底，只把南通轮廓内涂白
+    ntBoundary.forEach(f=>paintBoundary(m,f.geometry,W,H,latMax));
+    ctx.globalCompositeOperation='destination-in';
+    ctx.drawImage(mask,0,0);
+    ctx.globalCompositeOperation='source-over';
   }
   const url=cv.toDataURL();
   heatOverlay=L.imageOverlay(url,
@@ -930,7 +975,7 @@ function addRegionFarms(group){
   });
 }
 /* 风场粒子层：leaflet-velocity 成熟 Canvas 粒子（Mock U/V 格点，标准 grib2json 结构） */
-const WIND_GRID={ lngMin:120.45, lngMax:121.45, latNorth:32.55, latSouth:31.80, nx:21, ny:16 };
+const WIND_GRID={ lngMin:120.35, lngMax:122.05, latNorth:32.70, latSouth:31.55, nx:25, ny:18 };
 /* 构造 U/V 分量记录数组；mode: 'coast' 沿海东南风 | 'typhoon' 围绕中心涡旋 */
 function buildWindRecords(mode,center){
   const nx=WIND_GRID.nx, ny=WIND_GRID.ny;
@@ -1014,12 +1059,13 @@ function initMonitorMap(){
   const el=$('leafletMonitor'); if(!el) return;
   if(typeof L==='undefined'){ offlineFallback(el,true,"离线示意地图 · 联网后加载路网与点位"); return; }
   destroyMap();
-  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.10,120.95],10);
+  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.12,121.12],9);
   baseTile().addTo(mapInst);
   heatGroup=L.layerGroup().addTo(mapInst);
   labelGroup=L.layerGroup().addTo(mapInst);
   farmGroup=L.layerGroup().addTo(mapInst);
   renderMonitorLayers();
+  loadBoundary();
   addRegionFarms(farmGroup);
   STREETS.forEach(s=>{
     const g=STREET_GEO[s.id]; if(!g) return;
