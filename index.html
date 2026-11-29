@@ -409,6 +409,26 @@ const LAYERS = [
   {key:"pres", label:"气压", unit:"hPa", color:"#8E6FE8", desc:"海平面气压分布", low:"995", high:"1015", scale:["#F0EBFC","#C2B2F2","#8E6FE8","#5E3FB8"]},
   {key:"cloud",label:"云量", unit:"%", color:"#9AA5B1", desc:"云量覆盖分布", low:"0", high:"100", scale:["#F0F2F5","#C6CFD9","#9AA5B1","#5F6B78"]}
 ];
+/* 季节判定：按帧时刻月份（北半球四季） */
+function seasonOfFrame(fi){ const d=new Date(Date.now()+(fi||0)*3600*1000); const m=d.getMonth()+1; if(m===12||m<=2) return "winter"; if(m<=5) return "spring"; if(m<=8) return "summer"; return "autumn"; }
+/* 各季要素物理量程 [low,high]，参照南通气候态（夏热湿多雨、冬干冷气压高、秋高气爽） */
+const SEASON_RANGE={
+  temp: {winter:[-2,8],   spring:[8,20],  summer:[26,33], autumn:[10,20]},
+  hum:  {winter:[50,75], spring:[55,80], summer:[70,95], autumn:[55,78]},
+  rain: {winter:[0,10],   spring:[0,25],  summer:[0,60],  autumn:[0,20]},
+  pres: {winter:[1015,1028], spring:[1010,1020], summer:[1000,1010], autumn:[1010,1022]},
+  cloud:{winter:[30,85],  spring:[30,75], summer:[35,90], autumn:[20,65]},
+  wind: {winter:[2,10],  spring:[2,9],   summer:[1,8],   autumn:[2,10]}
+};
+function rangeOf(key,fi){ const s=seasonOfFrame(fi); return (SEASON_RANGE[key]&&SEASON_RANGE[key][s])||[0,100]; }
+/* 色阶工具：hex → RGB，按 0~1 在多段色阶间线性插值 */
+function hexToRgb(h){ h=h.replace("#",""); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function rampColor(scale,t){
+  const cols=scale.map(hexToRgb), seg=cols.length-1;
+  const p=Math.min(0.9999,Math.max(0,t))*seg, i=Math.floor(p), f=p-i;
+  const a=cols[i], b=cols[Math.min(i+1,seg)];
+  return [Math.round(a[0]+(b[0]-a[0])*f),Math.round(a[1]+(b[1]-a[1])*f),Math.round(a[2]+(b[2]-a[2])*f)];
+}
 let activeLayer="rain";
 /* 逐小时时间轴：未来 24 帧，当前帧索引 / 播放状态 */
 const FRAME_COUNT=24;
@@ -434,15 +454,11 @@ const LABEL_PTS=[[32.48,120.62],[32.42,120.92],[32.30,120.78],[32.22,121.00],[32
 function layerValue(key,pi,fi){
   const pt=LABEL_PTS[pi]||[32.1,120.9];
   const v=fieldValue(key,pt[1],pt[0],fi);
+  const [lo,hi]=rangeOf(key,fi), phys=lo+v*(hi-lo);
   switch(key){
-    case "rain": return Math.round(v*60);
-    case "temp": return Math.round(15+v*17);
-    case "wind": return Math.round(v*12*10)/10;
-    case "hum": return Math.round(40+v*55);
-    case "pres": return Math.round(995+v*20);
-    case "cloud": return Math.round(v*100);
+    case "wind": return Math.round(phys*10)/10;
+    default: return Math.round(phys);
   }
-  return Math.round(v*100);
 }
 
 /* 预警列表 */
@@ -824,7 +840,7 @@ function offlineFallback(el, useSvg, msg){
 }
 /* 固定伪随机（刷新不跳动） */
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
-/* 要素色斑图层：heatmap.js 生成连续色斑 Canvas，作为纹理贴到 Leaflet 矩形（与 Cesium ImageMaterial 同原理的二维版） */
+/* 要素色斑范围：栅格填色纹理贴到该 Leaflet 矩形 */
 const HEAT_EXTENT={ latMin:31.80, lngMin:120.45, dLat:0.62, dLng:1.00, G:13 };
 /* 要素空间场：按经纬度生成带大尺度梯度 + 高斯中心 + 平滑扰动的 0~1 伪值，各要素空间格局不同 */
 function gauss2d(x,y,cx,cy,r){ const dx=x-cx, dy=y-cy; return Math.exp(-(dx*dx+dy*dy)/(2*r*r)); }
@@ -865,39 +881,33 @@ function fieldValue(key,lng,lat,fi){
   }
   return clamp01(v);
 }
-let heatOverlay=null, heatHost=null;
+let heatOverlay=null;
 function stopHeat(){
   if(heatOverlay){ try{ mapInst&&mapInst.removeLayer(heatOverlay); }catch(e){} heatOverlay=null; }
 }
+/* 要素连续栅格填色：离屏 Canvas 按高密度网格逐格采样空间场，色阶插值后生成连续纹理贴到地图矩形 */
 function addHeatOverlay(map,key){
   stopHeat();
-  if(typeof h337==='undefined') return;
   const layer=LAYERS.find(l=>l.key===key)||LAYERS[0];
   if(!layer.scale) return; // 风场只上粒子流线，不铺底色斑
-  const W=640, H=400;
-  if(!heatHost){
-    heatHost=document.createElement('div');
-    heatHost.id='heatHost';
-    heatHost.style.cssText=`position:absolute;left:-9999px;top:-9999px;width:${W}px;height:${H}px;`;
-    document.body.appendChild(heatHost);
-  }
-  heatHost.innerHTML='';
-  const n=layer.scale.length, gradient={};
-  layer.scale.forEach((c,k)=>{ gradient[+(k/(n-1)).toFixed(2)]=c; });
-  const hm=h337.create({container:heatHost,radius:36,maxOpacity:.85,minOpacity:0,blur:.8,gradient});
-  const pts=[];
-  for(let i=0;i<HEAT_EXTENT.G;i++){
-    for(let j=0;j<HEAT_EXTENT.G;j++){
-      const lat=HEAT_EXTENT.latMin+HEAT_EXTENT.dLat*i/(HEAT_EXTENT.G-1);
-      const lng=HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng*j/(HEAT_EXTENT.G-1);
+  const W=640, H=400, NX=160, NY=100;
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const ctx=cv.getContext("2d");
+  const cw=W/NX, ch=H/NY;
+  const latMax=HEAT_EXTENT.latMin+HEAT_EXTENT.dLat;
+  for(let gy=0;gy<NY;gy++){
+    for(let gx=0;gx<NX;gx++){
+      const lng=HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng*(gx+0.5)/NX;
+      const lat=latMax-HEAT_EXTENT.dLat*(gy+0.5)/NY; // 图像 y 向下
       const v=fieldValue(key,lng,lat,frameIdx); // 0~1，按要素空间场取值
-      pts.push({ x:(lng-HEAT_EXTENT.lngMin)/HEAT_EXTENT.dLng*W, y:(HEAT_EXTENT.latMin+HEAT_EXTENT.dLat-lat)/HEAT_EXTENT.dLat*H, value:v });
+      const [r,g,b]=rampColor(layer.scale,v);
+      ctx.fillStyle=`rgb(${r},${g},${b})`;
+      ctx.fillRect(gx*cw,gy*ch,cw+0.6,ch+0.6);
     }
   }
-  hm.setData({max:1,min:0,data:pts});
-  const url=hm.getDataURL();
+  const url=cv.toDataURL();
   heatOverlay=L.imageOverlay(url,
-    [[HEAT_EXTENT.latMin,HEAT_EXTENT.lngMin],[HEAT_EXTENT.latMin+HEAT_EXTENT.dLat,HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng]],
+    [[HEAT_EXTENT.latMin,HEAT_EXTENT.lngMin],[latMax,HEAT_EXTENT.lngMin+HEAT_EXTENT.dLng]],
     {opacity:.8,interactive:false,pane:'overlayPane'}).addTo(map);
 }
 /* 要素数值标注层：稀疏格点挂单位小标签 */
@@ -1185,6 +1195,7 @@ function monitorSvg(){
 }
 function viewMonitor(){
   const layer=LAYERS.find(l=>l.key===activeLayer);
+  const rng=rangeOf(layer.key,frameIdx);
   const grad=layer.scale?`linear-gradient(90deg,${layer.scale.join(',')})`:"none";
   return `
   ${topbar("实时监控")}
@@ -1199,9 +1210,9 @@ function viewMonitor(){
       ${layer.scale?`
         <div class="lg-title">${layer.label} · ${layer.unit}</div>
         <div class="lg-bar" style="background:${grad}"></div>
-        <div class="lg-ticks"><span>${layer.low}</span><span>${layer.high}</span></div>`
+        <div class="lg-ticks"><span>${rng[0]}</span><span>${rng[1]}</span></div>`
       :`<div class="lg-title">${layer.label} · ${layer.unit}</div>
-        <div class="lg-wind"><span class="lg-arrow"></span>风速 ${layer.low}~${layer.high} ${layer.unit}</div>`}
+        <div class="lg-wind"><span class="lg-arrow"></span>风速 ${rng[0]}~${rng[1]} ${layer.unit}</div>`}
     </div>
     <div class="map-dock">
       <div class="dock-top">
@@ -1209,7 +1220,7 @@ function viewMonitor(){
           <div class="dock-title">${layer.label}分布</div>
           <div class="dock-desc">${layer.desc} · ${pubTime()}</div>
         </div>
-        <div class="dock-metric">${layer.low}<span class="dm-sep">~</span>${layer.high}<span class="dm-unit"> ${layer.unit}</span></div>
+        <div class="dock-metric">${rng[0]}<span class="dm-sep">~</span>${rng[1]}<span class="dm-unit"> ${layer.unit}</span></div>
       </div>
       <div class="dock-player">
         <div class="player-btns">
@@ -1233,6 +1244,7 @@ function viewMonitor(){
 /* 局部刷新图层相关的按钮态 / 图例 / 卡片文案，不重建地图实例 */
 function updateMonitorChrome(){
   const layer=LAYERS.find(l=>l.key===activeLayer)||LAYERS[0];
+  const rng=rangeOf(layer.key,frameIdx);
   document.querySelectorAll('.layer-stack .layer-btn').forEach(b=>b.classList.toggle('active',b.dataset.key===activeLayer));
   const lg=document.querySelector('.heat-legend');
   if(lg){
@@ -1240,14 +1252,14 @@ function updateMonitorChrome(){
     lg.innerHTML = layer.scale?`
       <div class="lg-title">${layer.label} · ${layer.unit}</div>
       <div class="lg-bar" style="background:${grad}"></div>
-      <div class="lg-ticks"><span>${layer.low}</span><span>${layer.high}</span></div>`
+      <div class="lg-ticks"><span>${rng[0]}</span><span>${rng[1]}</span></div>`
     :`<div class="lg-title">${layer.label} · ${layer.unit}</div>
-      <div class="lg-wind"><span class="lg-arrow"></span>风速 ${layer.low}~${layer.high} ${layer.unit}</div>`;
+      <div class="lg-wind"><span class="lg-arrow"></span>风速 ${rng[0]}~${rng[1]} ${layer.unit}</div>`;
   }
   const dt=document.querySelector('.dock-title'); if(dt) dt.textContent=layer.label+"分布";
   const dd=document.querySelector('.dock-desc'); if(dd) dd.textContent=layer.desc+" · "+pubTime();
   const dm=document.querySelector('.dock-metric');
-  if(dm) dm.innerHTML=`${layer.low}<span class="dm-sep">~</span>${layer.high}<span class="dm-unit"> ${layer.unit}</span>`;
+  if(dm) dm.innerHTML=`${rng[0]}<span class="dm-sep">~</span>${rng[1]}<span class="dm-unit"> ${layer.unit}</span>`;
 }
 function setLayer(k){ stopPlay(); activeLayer=k; updateMonitorChrome(); renderMonitorLayers(); }
 function setFrameIdx(i){ frameIdx=((i%FRAME_COUNT)+FRAME_COUNT)%FRAME_COUNT; renderMonitorLayers(); syncAxis(); }
@@ -1674,6 +1686,5 @@ setTimeout(()=>{
 </script>
 <script src="https://fastly.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://fastly.jsdelivr.net/npm/leaflet-velocity@2.1.4/dist/leaflet-velocity.min.js"></script>
-<script src="https://fastly.jsdelivr.net/npm/heatmap.js@2.0.2/heatmap.js"></script>
 </body>
 </html>
