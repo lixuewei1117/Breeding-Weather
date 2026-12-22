@@ -371,37 +371,36 @@ const LEVEL = {
 };
 const LEVEL_COLOR = {red:"#E5484D", orange:"#F2994A", yellow:"#F7B500", green:"#2EAD66", cyan:"#2F80ED"};
 
-/* 南通街道（汇总层级），x/y 为 SVG 示意坐标 */
+/* 泰州街道（汇总层级），x/y 为 SVG 示意坐标 */
 const STREETS = [
-  {id:"g1", name:"栟茶镇", county:"如东县", farmers:86, area:1240, level:"orange", risk:"大风7级 · 短时强降水", x:150, y:150, advice:"加固防逃网与增氧机支架，疏通进排水渠，备好应急电力。"},
-  {id:"g2", name:"河口镇", county:"如东县", farmers:64, area:980, level:"yellow", risk:"东南风6级 · 阵雨", x:118, y:182, advice:"注意巡塘观察水色，减少傍晚投料。"},
-  {id:"g3", name:"洋口港", county:"如东县", farmers:72, area:1105, level:"orange", risk:"沿海大风7~8级", x:188, y:186, advice:"沿海重点防范风浪，检查塘埂闸门渗漏。"},
-  {id:"g4", name:"长沙镇", county:"如东县", farmers:51, area:760, level:"yellow", risk:"阵雨 · 湿度偏高", x:176, y:216, advice:"关注水质变化，雨后及时改底调水。"},
-  {id:"g5", name:"三余镇", county:"通州湾", farmers:58, area:890, level:"yellow", risk:"东南风6级 · 雷阵雨", x:216, y:236, advice:"雷暴天气暂停用电设备操作，雨后补水。"},
-  {id:"g6", name:"东社镇", county:"通州湾", farmers:39, area:520, level:"green", risk:"天气平稳", x:190, y:258, advice:"常规巡塘，保持水质稳定。"},
-  {id:"g7", name:"五甲镇", county:"通州湾", farmers:44, area:610, level:"yellow", risk:"降水间歇 · 多云", x:168, y:240, advice:"留意夜间溶氧变化，适时开启增氧机。"},
-  {id:"g8", name:"包场镇", county:"海门区", farmers:70, area:1020, level:"orange", risk:"暴雨50~80mm", x:226, y:286, advice:"提前降水位防漫塘，备足排水设备，雨后淡化追肥。"},
-  {id:"g9", name:"刘浩镇", county:"海门区", farmers:47, area:690, level:"yellow", risk:"中雨 · 南风6级", x:246, y:302, advice:"检查水草固定，防止倒伏腐烂。"},
-  {id:"g10",name:"惠萍镇", county:"启东市", farmers:63, area:930, level:"red", risk:"台风外围影响 · 大风暴雨", x:272, y:352, advice:"台风影响重点片区：全面加固塘口设施，提前增氧，减少投料，密切关注预警。"},
-  {id:"g11",name:"海复镇", county:"启东市", farmers:55, area:810, level:"orange", risk:"大风7级 · 大到暴雨", x:250, y:330, advice:"巡塘排查塘口险情，备好发电机与增氧剂。"},
-  {id:"g12",name:"石港镇", county:"通州区", farmers:33, area:430, level:"green", risk:"天气平稳", x:138, y:232, advice:"常规巡塘，注意水草养护。"}
+  {id:"g1", name:"戴窑镇", county:"兴化市", farmers:86, area:1240, level:"orange", risk:"大风7级 · 短时强降水", x:150, y:150, advice:"加固防逃网与增氧机支架，疏通进排水渠，备好应急电力。"},
+  {id:"g2", name:"安丰镇", county:"兴化市", farmers:64, area:980, level:"yellow", risk:"东南风6级 · 阵雨", x:118, y:182, advice:"注意巡塘观察水色，减少傍晚投料。"},
+  {id:"g3", name:"永丰镇", county:"兴化市", farmers:72, area:1105, level:"orange", risk:"境内大风7~8级", x:188, y:186, advice:"沿江重点防范风浪，检查塘埂闸门渗漏。"},
+  {id:"g4", name:"海南镇", county:"兴化市", farmers:51, area:760, level:"yellow", risk:"阵雨 · 湿度偏高", x:176, y:216, advice:"关注水质变化，雨后及时改底调水。"},
+  {id:"g5", name:"溱潼镇", county:"姜堰区", farmers:58, area:890, level:"yellow", risk:"东南风6级 · 雷阵雨", x:216, y:236, advice:"雷暴天气暂停用电设备操作，雨后补水。"},
+  {id:"g6", name:"梁徐街道", county:"姜堰区", farmers:39, area:520, level:"green", risk:"天气平稳", x:190, y:258, advice:"常规巡塘，保持水质稳定。"},
+  {id:"g7", name:"京泰路街道", county:"海陵区", farmers:44, area:610, level:"yellow", risk:"降水间歇 · 多云", x:168, y:240, advice:"留意夜间溶氧变化，适时开启增氧机。"},
+  {id:"g8", name:"黄桥镇", county:"泰兴市", farmers:70, area:1020, level:"orange", risk:"暴雨50~80mm", x:226, y:286, advice:"提前降水位防漫塘，备足排水设备，雨后淡化追肥。"},
+  {id:"g9", name:"滨江镇", county:"泰兴市", farmers:47, area:690, level:"yellow", risk:"中雨 · 南风6级", x:246, y:302, advice:"检查水草固定，防止倒伏腐烂。"},
+  {id:"g10",name:"新桥镇", county:"靖江市", farmers:63, area:930, level:"red", risk:"台风外围影响 · 大风暴雨", x:272, y:352, advice:"台风影响重点片区：全面加固塘口设施，提前增氧，减少投料，密切关注预警。"},
+  {id:"g11",name:"东兴镇", county:"靖江市", farmers:55, area:810, level:"orange", risk:"大风7级 · 大到暴雨", x:250, y:330, advice:"巡塘排查塘口险情，备好发电机与增氧剂。"},
+  {id:"g12",name:"永安洲镇", county:"高港区", farmers:33, area:430, level:"green", risk:"天气平稳", x:138, y:232, advice:"常规巡塘，注意水草养护。"}
 ];
 /* 街道近似经纬度 [lat,lng]（Demo 定位占位，后续接入真实塘口坐标） */
 const STREET_GEO={
-  g1:[32.52,120.96], g2:[32.46,120.82], g3:[32.38,121.02], g4:[32.30,120.98],
-  g5:[32.22,121.05], g6:[32.16,120.96], g7:[32.20,120.90], g8:[32.08,121.08],
-  g9:[32.04,121.14], g10:[31.82,121.30], g11:[31.90,121.18], g12:[32.26,120.72]
+  g1:[32.92,119.95], g2:[32.86,119.90], g3:[32.80,120.02], g4:[32.76,119.88],
+  g5:[32.52,120.15], g6:[32.46,120.05], g7:[32.51,119.93], g8:[32.16,120.18],
+  g9:[32.12,120.05], g10:[32.06,120.30], g11:[32.00,120.22], g12:[32.30,119.98]
 };
 
-/* 南通区县分区（示意多边形） */
+/* 泰州区县分区（示意多边形） */
 const REGIONS = [
-  {name:"海安", pts:"40,90 110,80 120,140 70,160", lx:75, ly:120},
-  {name:"如皋", pts:"70,160 120,140 150,200 90,230 50,200", lx:88, ly:190},
-  {name:"通州", pts:"120,140 200,130 220,200 160,230 150,200", lx:168, ly:178},
-  {name:"如东", pts:"200,130 260,150 250,220 190,210 220,200", lx:228, ly:172},
-  {name:"通州湾", pts:"190,210 250,220 250,280 180,270", lx:216, ly:250},
-  {name:"海门", pts:"160,230 180,270 230,300 170,320 130,280", lx:172, ly:282},
-  {name:"启东", pts:"230,300 290,320 280,380 220,360", lx:256, ly:345}
+  {name:"兴化", pts:"60,70 170,60 180,150 90,170", lx:115, ly:115},
+  {name:"姜堰", pts:"180,120 270,110 280,200 190,210", lx:230, ly:160},
+  {name:"海陵", pts:"100,170 190,160 200,250 110,260", lx:150, ly:215},
+  {name:"高港", pts:"50,260 130,250 140,330 60,340", lx:95, ly:300},
+  {name:"泰兴", pts:"140,270 220,260 230,350 150,360", lx:185, ly:315},
+  {name:"靖江", pts:"190,360 280,350 290,430 200,430", lx:240, ly:395}
 ];
 
 /* 气象图层（参考 windy 的多要素切换；scale 为低→高色阶，unit 单位，low/high 图例刻度） */
@@ -415,7 +414,7 @@ const LAYERS = [
 ];
 /* 季节判定：按帧时刻月份（北半球四季） */
 function seasonOfFrame(fi){ const d=new Date(Date.now()+(fi||0)*3600*1000); const m=d.getMonth()+1; if(m===12||m<=2) return "winter"; if(m<=5) return "spring"; if(m<=8) return "summer"; return "autumn"; }
-/* 各季要素物理量程 [low,high]，参照南通气候态（夏热湿多雨、冬干冷气压高、秋高气爽） */
+/* 各季要素物理量程 [low,high]，参照泰州气候态（夏热湿多雨、冬干冷气压高、秋高气爽） */
 const SEASON_RANGE={
   temp: {winter:[-2,8],   spring:[8,20],  summer:[26,33], autumn:[10,20]},
   hum:  {winter:[50,75], spring:[55,80], summer:[70,95], autumn:[55,78]},
@@ -449,14 +448,14 @@ function bubblePos(i,n){
 function pubTime(){ const d=new Date(); return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:00 发布`; }
 /* 七个行政区近似经纬度中心（Demo 占位，后续接入真实边界坐标） */
 const REGION_GEO={
-  "海安":[32.55,120.46], "如皋":[32.40,120.58], "通州":[32.26,120.72],
-  "如东":[32.42,120.92], "通州湾":[32.20,121.00], "海门":[32.06,121.10], "启东":[31.86,121.24]
+  "海陵区":[32.51,119.93], "高港区":[32.29,119.95], "姜堰区":[32.52,120.10],
+  "兴化市":[32.94,119.98], "靖江市":[32.04,120.29], "泰兴市":[32.17,120.14]
 };
-/* 要素数值标注点位（稀疏分布在南通范围） */
-const LABEL_PTS=[[32.48,120.62],[32.42,120.92],[32.30,120.78],[32.22,121.00],[32.10,120.86],[32.04,121.12],[31.92,121.20],[32.36,121.04]];
+/* 要素数值标注点位（稀疏分布在泰州范围） */
+const LABEL_PTS=[[32.90,119.98],[32.52,120.10],[32.51,119.93],[32.29,119.95],[32.17,120.14],[32.04,120.29],[32.30,120.05],[32.70,120.10]];
 /* 各要素演示数值（按点位 + 帧索引生成，固定种子不跳动） */
 function layerValue(key,pi,fi){
-  const pt=LABEL_PTS[pi]||[32.1,120.9];
+  const pt=LABEL_PTS[pi]||[32.58,120.10];
   const v=contrast(fieldValue(key,pt[1],pt[0],fi));
   const [lo,hi]=rangeOf(key,fi), phys=lo+v*(hi-lo);
   switch(key){
@@ -467,16 +466,16 @@ function layerValue(key,pi,fi){
 
 /* 预警列表 */
 const ALERTS = [
-  {id:"w1", level:"red", type:"台风预警", title:"台风「泰利」逼近南通沿海", scope:"启东、海门沿海", time:"11-27 14:20",
-   desc:"今年第18号台风「泰利」预计于今夜到明天白天影响南通沿海，沿海陆地将有 7~9 级大风，沿江沿海伴有暴雨，局部大暴雨。",
+  {id:"w1", level:"red", type:"台风预警", title:"台风「泰利」逼近泰州沿江", scope:"靖江、泰兴沿江", time:"11-27 14:20",
+   desc:"今年第18号台风「泰利」预计于今夜到明天白天影响泰州境内，陆地将有 7~9 级大风，沿江伴有暴雨，局部大暴雨。",
    impact:"大风可能造成防逃设施倒伏、水草漂浮；暴雨易引起塘口漫溢、水质浑浊、溶氧下降，蜕壳期螃蟹应激风险升高。",
    advice:"1. 全面加固防逃网、围栏与增氧机支架；2. 提前换水 1/3，风险塘口适当降低水位；3. 风雨来临前减料，备好发电机、微孔增氧与应急增氧剂；4. 雨后及时排查伤亡、改底调水。"},
-  {id:"w2", level:"yellow", type:"大风预警", title:"如东、通州湾沿海东南风6~7级", scope:"如东 · 通州湾", time:"11-27 13:45",
-   desc:"受台风外围环流影响，如东、通州湾沿海未来 24 小时东南风 6~7 级，阵风 8 级。",
+  {id:"w2", level:"yellow", type:"大风预警", title:"兴化、姜堰东南风6~7级", scope:"兴化 · 姜堰", time:"11-27 13:45",
+   desc:"受台风外围环流影响，兴化、姜堰未来 24 小时东南风 6~7 级，阵风 8 级。",
    impact:"风浪扰动水体，易造成水浑、水草倒伏，表层溶氧波动。",
    advice:"加固塘口设施，检查水草固定；减少投料，夜间加强巡塘增氧。"},
-  {id:"w3", level:"orange", type:"暴雨预警", title:"海门南部累计雨量 50~80 毫米", scope:"海门包场、刘浩一带", time:"11-27 12:30",
-   desc:"未来 12 小时海门南部累计雨量可达 50~80 毫米，局部伴有短时强降水。",
+  {id:"w3", level:"orange", type:"暴雨预警", title:"泰兴南部累计雨量 50~80 毫米", scope:"泰兴黄桥、滨江一带", time:"11-27 12:30",
+   desc:"未来 12 小时泰兴南部累计雨量可达 50~80 毫米，局部伴有短时强降水。",
    impact:"短时强降水易导致塘口水位骤升、漫塘倒灌，底污上翻引发缺氧。",
    advice:"提前疏通排水渠，控制水位；雨后及时排水、改底，避免残饵坏水。"},
   {id:"w4", level:"cyan", type:"闷热提示", title:"未来三天最高气温 32~34℃，注意防缺氧", scope:"全市内陆片区", time:"11-27 10:10",
@@ -495,8 +494,8 @@ const ALERTS = [
    desc:"受冷空气南下影响，下周初气温将下降 6~8℃，最低气温回落至 12℃ 左右。",
    impact:"短时间温差过大易引发螃蟹应激，蜕壳期与越冬前塘口需防范活力下降。",
    advice:"降温前保持水位稳定、适量肥水；避免大量换水和用药，降温后再视水质情况调水。"},
-  {id:"w8", level:"cyan", type:"大雾提示", title:"明晨沿江沿海有雾，能见度偏低", scope:"沿江沿海片区", time:"11-27 07:30",
-   desc:"明晨沿江沿海片区有雾，局部能见度不足 500 米，上午逐步消散。",
+  {id:"w8", level:"cyan", type:"大雾提示", title:"明晨沿江有雾，能见度偏低", scope:"沿江片区", time:"11-27 07:30",
+   desc:"明晨沿江片区有雾，局部能见度不足 500 米，上午逐步消散。",
    impact:"大雾天气压低、光照弱，表层溶氧易下降，早晚巡塘与运输作业注意安全。",
    advice:"早晨注意观察螃蟹上草、浮头情况，适时开启增氧；田间运输作业注意能见度。"},
   {id:"w9", level:"green", type:"收获期展望", title:"未来一周气象条件总体适宜起捕", scope:"全市", time:"11-27 06:50",
@@ -509,12 +508,12 @@ const ALERTS = [
 const HISTORY_ALERTS={
   seed:[
     {level:"yellow", type:"降温提示", title:"4月中旬倒春寒，气温骤降约8℃", scope:"全市内陆片区", time:"04-16 08:20"},
-    {level:"orange", type:"大风提示", title:"沿海阵风7级，需加固防逃设施", scope:"如东 · 启东沿海", time:"04-12 15:10"},
+    {level:"orange", type:"大风提示", title:"沿江阵风7级，需加固防逃设施", scope:"兴化 · 靖江沿江", time:"04-12 15:10"},
     {level:"cyan", type:"连阴雨提示", title:"连续阴雨注意苗种应激与水体浑浊", scope:"全市", time:"05-03 09:40"}
   ],
   grow:[
     {level:"red", type:"高温缺氧", title:"连续35℃高温，夜间塘口溶氧偏低", scope:"全市内陆片区", time:"08-19 06:30"},
-    {level:"orange", type:"台风外围", title:"台风外围环流带来大风与暴雨", scope:"海门 · 启东沿海", time:"09-08 13:25"},
+    {level:"orange", type:"台风外围", title:"台风外围环流带来大风与暴雨", scope:"泰兴 · 靖江沿江", time:"09-08 13:25"},
     {level:"yellow", type:"梅雨低氧", title:"梅雨期光照偏弱，警惕蜕壳与病害", scope:"全市", time:"07-21 10:15"}
   ]
 };
@@ -522,10 +521,10 @@ let stageFilter="mature";
 
 /* 专题预报 Mock */
 const TOPICS = {
-  rain:{title:"风雨实况", site:"如东栟茶观测站", updated:"11-27 14:36",
+  rain:{title:"风雨实况", site:"兴化戴窑观测站", updated:"11-27 14:36",
     facts:[["气温","26.8 ℃"],["风向风力","东南风 5 级"],["过去1小时降水","3.2 mm"],["相对湿度","86 %"],["气压","1002.3 hPa"],["塘口水温","25.6 ℃"],["溶氧","4.8 mg/L"],["pH","7.6"]],
-    stations:[["洋口港","27.1℃","东南风6级","4.8mm"],["三余镇","26.5℃","东南风5级","2.1mm"],["包场镇","27.4℃","南风5级","6.3mm"],["惠萍镇","28.0℃","东南风7级","9.5mm"]],
-    risk:"沿海风力仍在增大，局地短时降水明显，塘口水体易被搅动。",
+    stations:[["戴窑镇","27.1℃","东南风6级","4.8mm"],["溱潼镇","26.5℃","东南风5级","2.1mm"],["黄桥镇","27.4℃","南风5级","6.3mm"],["新桥镇","28.0℃","东南风7级","9.5mm"]],
+    risk:"沿江风力仍在增大，局地短时降水明显，塘口水体易被搅动。",
     advice:"关注本站风力与降水变化，提前检查增氧机与排水设施，夜间加强巡塘。"},
   h3:{title:"未来3小时预报", updated:"11-27 14:36",
     rows:[["16:00","小雨","5~10","东南风 5级"],["17:00","中雨","10~20","东南风 6级"],["18:00","大雨","15~25","东南风 7级"]],
@@ -550,14 +549,14 @@ const TYPHOON = {
   move:"西北方向 · 18 km/h",
   radius7:180, radius10:90,
   track:[
-    {ll:[30.30,122.60], lv:"TD",  time:"07-11 20时", ws:"14 m/s", lvl:"热带低压",   pres:"1000 百帕"},
-    {ll:[30.60,122.40], lv:"TS",  time:"07-12 02时", ws:"18 m/s", lvl:"热带风暴",   pres:"996 百帕"},
-    {ll:[30.90,122.10], lv:"TS",  time:"07-12 08时", ws:"20 m/s", lvl:"热带风暴",   pres:"994 百帕"},
-    {ll:[31.20,121.80], lv:"STS", time:"07-12 14时", ws:"26 m/s", lvl:"强热带风暴", pres:"988 百帕"},
-    {ll:[31.50,121.50], lv:"STS", time:"07-12 20时", ws:"28 m/s", lvl:"强热带风暴", pres:"986 百帕"},
-    {ll:[31.62,121.40], lv:"TY",  time:"07-13 02时", ws:"33 m/s", lvl:"台风",       pres:"982 百帕"},
-    {ll:[31.80,121.30], lv:"STS", time:"07-13 08时", ws:"26 m/s", lvl:"强热带风暴", pres:"986 百帕", fc:true},
-    {ll:[32.05,121.10], lv:"TS",  time:"07-13 14时", ws:"20 m/s", lvl:"热带风暴",   pres:"992 百帕", fc:true}
+    {ll:[31.70,120.50], lv:"TD",  time:"07-11 20时", ws:"14 m/s", lvl:"热带低压",   pres:"1000 百帕"},
+    {ll:[31.74,120.50], lv:"TS",  time:"07-12 02时", ws:"18 m/s", lvl:"热带风暴",   pres:"996 百帕"},
+    {ll:[31.88,120.45], lv:"TS",  time:"07-12 08时", ws:"20 m/s", lvl:"热带风暴",   pres:"994 百帕"},
+    {ll:[32.02,120.40], lv:"STS", time:"07-12 14时", ws:"26 m/s", lvl:"强热带风暴", pres:"988 百帕"},
+    {ll:[32.16,120.34], lv:"STS", time:"07-12 20时", ws:"28 m/s", lvl:"强热带风暴", pres:"986 百帕"},
+    {ll:[32.30,120.28], lv:"TY",  time:"07-13 02时", ws:"33 m/s", lvl:"台风",       pres:"982 百帕"},
+    {ll:[32.42,120.22], lv:"STS", time:"07-13 08时", ws:"26 m/s", lvl:"强热带风暴", pres:"986 百帕", fc:true},
+    {ll:[32.52,120.18], lv:"TS",  time:"07-13 14时", ws:"20 m/s", lvl:"热带风暴",   pres:"992 百帕", fc:true}
   ]
 };
 /* 台风强度分级配色（参考国标与中央气象台色阶） */
@@ -736,7 +735,7 @@ function viewHome(){
     <div class="home-head">
       <img class="home-logo" src="${HOME_LOGO}" alt="泰好蟹">
       <div class="home-text">
-        <div class="hello" style="font-size:22px;font-weight:700;margin:0 0 4px;position:relative;z-index:1;">你好，南通养殖户</div>
+        <div class="hello" style="font-size:22px;font-weight:700;margin:0 0 4px;position:relative;z-index:1;">你好，泰州养殖户</div>
         <div class="sub" style="font-size:13px;opacity:.85;position:relative;z-index:1;">快速获取塘口周边气象信息与风险提示</div>
       </div>
     </div>
@@ -752,7 +751,7 @@ function viewHome(){
     <div class="card overview" style="margin-top:-30px;">
       <div class="ov-top">
         <div><div class="big">26.8℃</div><div class="muted">多云 · 东南风5级</div></div>
-        <div class="meta"><div class="muted">如东栟茶观测站 · 更新 ${nowTime()}</div>
+        <div class="meta"><div class="muted">兴化戴窑观测站 · 更新 ${nowTime()}</div>
           <div class="row"><span>湿度 86%</span><span>气压 1002hPa</span></div></div>
       </div>
       <div class="row" style="gap:16px;"><span class="chip-mini">当前生育期 · 成熟期</span><span class="chip-mini warn">气象适宜度 · 一般</span></div>
@@ -820,7 +819,7 @@ document.addEventListener("input",e=>{
   }
 });
 function aiReply(q){
-  if(/风|台风|大风/.test(q)) return "当前如东、通州湾沿海东南风 6~7 级、阵风 8 级，台风外围环流影响中。建议加固防逃设施与增氧机支架，减少投料，夜间加强巡塘。";
+  if(/风|台风|大风/.test(q)) return "当前兴化、姜堰东南风 6~7 级、阵风 8 级，台风外围环流影响中。建议加固防逃设施与增氧机支架，减少投料，夜间加强巡塘。";
   if(/雨|暴雨|降水|加水|排水/.test(q)) return "未来 24 小时累计雨量约 89 毫米，最大小时雨强 32 毫米。注意塘口防倒灌、疏通排水渠，雨后及时排水调水、改底追肥。";
   if(/高温|闷热|缺氧|增氧|浮头|溶氧/.test(q)) return "夜间气压偏低、风力较小，塘口容易缺氧。建议傍晚提前开启增氧机，22 点后加强巡塘，备好应急增氧剂；发现上草、爬边先增氧再调水。";
   if(/降温|寒潮|冷|温差/.test(q)) return "降温前保持水位稳定、适量肥水，减少螃蟹应激；温差较大时避免大量换水，蜕壳期尽量不用药刺激。";
@@ -852,7 +851,7 @@ function offlineFallback(el, useSvg, msg){
 /* 固定伪随机（刷新不跳动） */
 function gridRand(i,j){ const x=Math.sin(i*127.1+j*311.7)*43758.5453; return x-Math.floor(x); }
 /* 要素色斑范围：栅格填色纹理贴到该 Leaflet 矩形 */
-const HEAT_EXTENT={ latMin:31.55, lngMin:120.35, dLat:1.15, dLng:1.70, G:13 };
+const HEAT_EXTENT={ latMin:31.90, lngMin:119.60, dLat:1.35, dLng:1.00, G:13 };
 /* 要素空间场：按经纬度生成带大尺度梯度 + 高斯中心 + 平滑扰动的 0~1 伪值，各要素空间格局不同 */
 function gauss2d(x,y,cx,cy,r){ const dx=x-cx, dy=y-cy; return Math.exp(-(dx*dx+dy*dy)/(2*r*r)); }
 function smoothNoise(x,y,fi){
@@ -871,11 +870,11 @@ function fieldValue(key,lng,lat,fi){
   const n=smoothNoise(x,y,fi||0);
   let v;
   switch(key){
-    case "temp": { // 内陆/西北偏热，东南沿海偏凉，叠加一个内陆热中心
+    case "temp": { // 内陆/西北偏热，东南沿江偏凉，叠加一个内陆热中心
       const hot=gauss2d(x,y,0.38,0.72,0.26);
       v=0.26+0.32*(0.5*(1-x)+0.5*y)+0.38*hot+0.10*n; break;
     }
-    case "hum": { // 与气温反相：东南沿海偏湿，西北内陆偏干
+    case "hum": { // 与气温反相：东南沿江偏湿，西北内陆偏干
       const wet=gauss2d(x,y,0.78,0.30,0.28);
       v=0.24+0.32*(0.5*x+0.5*(1-y))+0.38*wet+0.10*n; break;
     }
@@ -898,12 +897,12 @@ let heatOverlay=null;
 function stopHeat(){
   if(heatOverlay){ try{ mapInst&&mapInst.removeLayer(heatOverlay); }catch(e){} heatOverlay=null; }
 }
-/* ===== 南通行政区边界（公开 GeoJSON，跨域可取；失败则色斑不裁剪、保持矩形）===== */
+/* ===== 泰州行政区边界（公开 GeoJSON，跨域可取；失败则色斑不裁剪、保持矩形）===== */
 let ntBoundary=null, boundaryLayer=null, boundaryRequested=false;
 async function loadBoundary(){
   if(boundaryRequested) return; boundaryRequested=true;
   try{
-    const r=await fetch('https://geo.datav.aliyun.com/areas_v3/bound/320600_full.json');
+    const r=await fetch('https://geo.datav.aliyun.com/areas_v3/bound/321200_full.json');
     const j=await r.json();
     ntBoundary=(j&&j.features)||[];
     if(mapInst && ntBoundary.length){
@@ -951,11 +950,11 @@ function addHeatOverlay(map,key){
       ctx.fillRect(gx*cw,gy*ch,cw+0.6,ch+0.6);
     }
   }
-  /* 轮廓外挖空：mask 黑底白形，destination-in 只保留南通轮廓内色斑 */
+  /* 轮廓外挖空：mask 黑底白形，destination-in 只保留泰州轮廓内色斑 */
   if(ntBoundary&&ntBoundary.length){
     const mask=document.createElement("canvas"); mask.width=W; mask.height=H;
     const m=mask.getContext("2d");
-    m.fillStyle='#fff'; // canvas 默认透明底，只把南通轮廓内涂白
+    m.fillStyle='#fff'; // canvas 默认透明底，只把泰州轮廓内涂白
     ntBoundary.forEach(f=>paintBoundary(m,f.geometry,W,H,latMax));
     ctx.globalCompositeOperation='destination-in';
     ctx.drawImage(mask,0,0);
@@ -986,8 +985,8 @@ function addRegionFarms(group){
   });
 }
 /* 风场粒子层：leaflet-velocity 成熟 Canvas 粒子（Mock U/V 格点，标准 grib2json 结构） */
-const WIND_GRID={ lngMin:120.35, lngMax:122.05, latNorth:32.70, latSouth:31.55, nx:25, ny:18 };
-/* 构造 U/V 分量记录数组；mode: 'coast' 沿海东南风 | 'typhoon' 围绕中心涡旋 */
+const WIND_GRID={ lngMin:119.60, lngMax:120.56, latNorth:33.20, latSouth:31.93, nx:25, ny:18 };
+/* 构造 U/V 分量记录数组；mode: 'coast' 沿江东南风 | 'typhoon' 围绕中心涡旋 */
 function buildWindRecords(mode,center){
   const nx=WIND_GRID.nx, ny=WIND_GRID.ny;
   let lngMin,lngMax,latNorth,latSouth;
@@ -1070,7 +1069,7 @@ function initMonitorMap(){
   const el=$('leafletMonitor'); if(!el) return;
   if(typeof L==='undefined'){ offlineFallback(el,true,"离线示意地图 · 联网后加载路网与点位"); return; }
   destroyMap();
-  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.12,121.12],9);
+  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.58,120.10],9);
   baseTile().addTo(mapInst);
   heatGroup=L.layerGroup().addTo(mapInst);
   labelGroup=L.layerGroup().addTo(mapInst);
@@ -1179,7 +1178,7 @@ function initTyphoonMap(){
   if(typeof L==='undefined'){ offlineFallback(el,false,"台风路径示意 · 联网后加载地图"); return; }
   destroyMap();
   const tr=TYPHOON.track;
-  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView(tr[tyIdx].ll,8);
+  mapInst=L.map(el,{zoomControl:false,attributionControl:false}).setView([32.58,120.10],9);
   baseTile().addTo(mapInst);
   tyBaseGroup=L.layerGroup().addTo(mapInst);
   tyFocusGroup=L.layerGroup().addTo(mapInst);
@@ -1193,11 +1192,11 @@ function initTyphoonMap(){
     left.push([p[0]+px*off,p[1]+py*off]); right.push([p[0]-px*off,p[1]-py*off]);
   }
   L.polygon([...left,...right.reverse()],{color:'#8A94A6',weight:0,fillColor:'#8A94A6',fillOpacity:.12}).addTo(tyBaseGroup);
-  /* 受影响沿海片区示意高亮 */
-  L.polygon([[32.10,121.05],[32.16,121.30],[32.10,121.42],[31.98,121.20]],{color:'#E5484D',weight:1,fillColor:'#E5484D',fillOpacity:.10,dashArray:'4 3'}).addTo(tyBaseGroup);
+  /* 受影响沿江片区示意高亮 */
+  L.polygon([[32.10,120.10],[32.20,120.30],[32.10,120.42],[31.98,120.20]],{color:'#E5484D',weight:1,fillColor:'#E5484D',fillOpacity:.10,dashArray:'4 3'}).addTo(tyBaseGroup);
   /* 24 小时警戒线（示意） */
-  L.polyline([[31.55,121.00],[32.65,121.00]],{color:'#E5484D',weight:1.2,dashArray:'6 4',opacity:.8}).addTo(tyBaseGroup);
-  L.marker([32.60,121.00],{icon:L.divIcon({className:'',html:'<span class="warn-line-label">24小时警戒线</span>',iconSize:[null,null],iconAnchor:[0,0]}),interactive:false}).addTo(tyBaseGroup);
+  L.polyline([[31.95,120.45],[33.10,120.45]],{color:'#E5484D',weight:1.2,dashArray:'6 4',opacity:.8}).addTo(tyBaseGroup);
+  L.marker([33.05,120.45],{icon:L.divIcon({className:'',html:'<span class="warn-line-label">24小时警戒线</span>',iconSize:[null,null],iconAnchor:[0,0]}),interactive:false}).addTo(tyBaseGroup);
   /* 历史段实线（逐段分级配色） */
   for(let k=1;k<tr.length;k++){
     const a=tr[k-1], b=tr[k], col=TY_LEVEL[b.lv].color;
@@ -1236,7 +1235,7 @@ function monitorSvg(){
   const mainRoads=["M20,150 L340,170","M30,300 L330,280","M120,60 L140,420","M230,80 L210,400"];
   const subRoads=["M60,220 L300,240","M90,360 L280,350","M70,110 L260,130"];
   const waters=["M60,40 C100,160 80,300 120,460","M260,120 C280,220 250,320 270,440"];
-  const towns=[["栟茶",200,150],["包场",170,260],["吕四",250,360],["三余",150,210],["洋口",230,190]];
+  const towns=[["戴窑",115,110],["溱潼",230,155],["黄桥",185,310],["新桥",240,390],["安丰",95,150]];
   return `<svg viewBox="0 0 360 480" preserveAspectRatio="xMidYMid slice">
     <rect x="0" y="0" width="360" height="480" fill="#F2F0EA"/>
     <rect x="250" y="0" width="110" height="480" fill="#DCEBF7"/>
@@ -1497,7 +1496,7 @@ function viewProfile(){
   <div style="height:14px;"></div>
   <div class="profile-head">
     <div class="avatar"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></div>
-    <div style="flex:1;"><div class="pname">王师傅</div><div class="psub">南通 · 如东栟茶镇</div></div>
+    <div style="flex:1;"><div class="pname">王师傅</div><div class="psub">泰州 · 兴化戴窑镇</div></div>
     <span class="arrow" style="color:#C4CDD9;">›</span>
   </div>
   ${groups.map(g=>`
@@ -1561,7 +1560,7 @@ function viewTopic(key){
 /* ================= 视图：台风路径 ================= */
 function typhoonWarn(){
   showModal("台风影响预警",
-    `台风「${TYPHOON.name}」（${TYPHOON.no}）预计未来 12~24 小时影响南通沿海，启东、海门、如东片区将有 7~9 级大风并伴有暴雨。<br><br>请提前加固塘口防逃设施与增氧机支架，备好应急电力与增氧剂，减少投料，密切关注最新预警信息。`,true);
+    `台风「${TYPHOON.name}」（${TYPHOON.no}）预计未来 12~24 小时影响泰州境内，靖江、泰兴、兴化片区将有 7~9 级大风并伴有暴雨。<br><br>请提前加固塘口防逃设施与增氧机支架，备好应急电力与增氧剂，减少投料，密切关注最新预警信息。`,true);
 }
 function viewTyphoon(){
   const affected=STREETS.filter(s=>["red","orange"].includes(s.level));
@@ -1629,7 +1628,7 @@ function viewTyphoon(){
       </div>`;}).join("")}
     </div>
     <div class="card">
-      <div class="alert-box risk"><div class="ic">!</div><div class="txt"><b>影响提示：</b>台风路径将擦过南通东部沿海，启东、海门、如东片区需重点防范大风、暴雨与风暴增水，塘口注意防漫塘、防倒灌。</div></div>
+      <div class="alert-box risk"><div class="ic">!</div><div class="txt"><b>影响提示：</b>台风路径将擦过泰州东南部沿江，靖江、泰兴、兴化片区需重点防范大风、暴雨与水位上涨，塘口注意防漫塘、防倒灌。</div></div>
     </div>
   </div>`;
 }
